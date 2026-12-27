@@ -1,1 +1,2087 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>محلات الحوجري للبان الذكر الحوجري - سلطنة عمان 3D</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Cairo", sans-serif;
+      background: #E8DEC8;
+      color: #14382A;
+      user-select: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    .glass-panel {
+      background: rgba(20, 56, 42, 0.86);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(212, 175, 98, 0.55);
+      box-shadow: 0 10px 28px rgba(10, 28, 20, 0.28);
+    }
+    .gold-btn {
+      background: linear-gradient(135deg, #E2C17A 0%, #C8A45D 55%, #A67E33 100%);
+      color: #14382A;
+      font-weight: 800;
+      border: 1px solid rgba(255, 244, 214, 0.7);
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+    .gold-btn:active { transform: scale(0.95); filter: brightness(0.95); }
+    .move-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: rgba(20, 56, 42, 0.88);
+      border: 1px solid rgba(212, 175, 98, 0.65);
+      color: #FAF3E0;
+      font-weight: 800;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+    .move-btn:active, .move-btn.active {
+      transform: scale(0.92);
+      background: #D4AF62;
+      color: #14382A;
+    }
+    .look-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      background: rgba(20, 56, 42, 0.82);
+      border: 1px solid rgba(212, 175, 98, 0.55);
+      color: #F3D79A;
+      font-weight: 800;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+    .look-btn:active, .look-btn.active {
+      transform: scale(0.92);
+      background: #D4AF62;
+      color: #14382A;
+    }
+    .cat-pill {
+      padding: 6px 11px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 800;
+      border: 1px solid rgba(212, 175, 98, 0.48);
+      background: rgba(20, 56, 42, 0.82);
+      color: #FAF3E0;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .cat-pill.active {
+      background: linear-gradient(135deg, #E2C17A 0%, #B88D3C 100%);
+      color: #14382A;
+      border-color: #FFF2CC;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: rgba(212, 175, 98, 0.55); border-radius: 999px; }
 
+    /* Responsive tuning for landscape phones & short viewports */
+    @media (max-height: 520px) and (orientation: landscape) {
+      header { top: 6px !important; left: 8px !important; right: 8px !important; gap: 4px !important; }
+      .glass-panel { padding-top: 5px !important; padding-bottom: 5px !important; }
+      .cat-pill { padding: 4px 8px; font-size: 10px; }
+      .move-btn { width: 34px; height: 34px; font-size: 12px; border-radius: 10px; }
+      .look-btn { width: 28px; height: 28px; font-size: 10px; border-radius: 9px; }
+      #chat-drawer { max-height: 46vh; width: 280px; }
+      #bottom-left-dock { bottom: 8px !important; left: 8px !important; }
+      #bottom-right-dock { bottom: 8px !important; right: 8px !important; }
+    }
+
+    /* Tablet (iPad) & Laptop / Desktop refinements */
+    @media (min-width: 768px) {
+      .move-btn { width: 48px; height: 48px; font-size: 16px; }
+      .look-btn { width: 38px; height: 38px; font-size: 13px; }
+      #chat-drawer { width: 360px; max-height: 60vh; }
+    }
+    @media (min-width: 1200px) {
+      .cat-pill { padding: 7px 14px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Three.js 3D Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- Top Navigation Bar -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-col gap-1.5 pointer-events-none">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="glass-panel rounded-2xl px-3 py-1.5 text-[#FAF3E0] pointer-events-auto flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-[#E2C17A] inline-block shrink-0"></span>
+        <div class="leading-tight">
+          <div class="text-xs sm:text-sm font-extrabold text-[#F3D79A]">محلات الحوجري للبان الذكر الحوجري</div>
+          <div class="text-[10px] text-[#E6D8B8]">سلطنة عمان • معرض افتراضي 3D • كود: OMAR-3D</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+        <button id="btn-voice" class="glass-panel rounded-xl px-2.5 py-1.5 text-xs font-bold text-[#FAF3E0] hover:border-[#D4AF62] flex items-center gap-1 cursor-pointer" title="ترحيب صوتي">
+          <span>🔊</span><span class="hidden sm:inline">ترحيب</span>
+        </button>
+        <button id="btn-chat" class="glass-panel rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-[#F3D79A] hover:border-[#D4AF62] flex items-center gap-1 cursor-pointer" title="الدردشة مع المساعدة الافتراضية">
+          <span>💬</span><span>الدردشة</span>
+        </button>
+        <button id="btn-contract" class="gold-btn rounded-xl px-2.5 py-1.5 text-xs flex items-center gap-1 shadow-md cursor-pointer">
+          <span>🤝</span><span>التعاقد</span>
+        </button>
+        <button id="btn-admin" class="glass-panel rounded-xl px-2.5 py-1.5 text-xs font-bold text-[#F3D79A] hover:border-[#D4AF62] cursor-pointer" title="لوحة المسوق / البائع">
+          🔐
+        </button>
+      </div>
+    </div>
+
+    <!-- Category Switcher Pills & Seller-Only Add Action -->
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <nav id="category-pills" class="flex items-center gap-1.5 overflow-x-auto max-w-full pointer-events-auto pb-0.5">
+        <button data-cat="all" class="cat-pill active">🏛️ الصالة الرئيسية</button>
+        <button data-cat="incense" class="cat-pill">🔥 غرفة البخور والعطور</button>
+        <button data-cat="skincare" class="cat-pill">🌸 غرفة العناية بالبشرة</button>
+        <button data-cat="videos" class="cat-pill">🎬 قاعة الفيديو والشرح</button>
+      </nav>
+
+      <button id="btn-seller-add-bar" class="hidden pointer-events-auto gold-btn rounded-xl px-3 py-1.5 text-xs shadow-md cursor-pointer">
+        + إضافة منتج
+      </button>
+    </div>
+
+    <!-- Compact Non-Blocking Chat Drawer anchored cleanly below header on the left -->
+    <div id="chat-drawer" class="hidden w-[290px] sm:w-[340px] max-h-[54vh] glass-panel rounded-2xl overflow-hidden flex-col text-[#FAF3E0] pointer-events-auto">
+      <div class="px-3.5 py-2 bg-[#112F23] border-b border-[#D4AF62]/40 flex items-center justify-between">
+        <div class="text-xs font-extrabold text-[#F3D79A]">المساعدة الافتراضية لمحلات الحوجري</div>
+        <button id="chat-close" class="text-xs text-[#E6D8B8] hover:text-white px-1.5 cursor-pointer">✕</button>
+      </div>
+      <div id="chat-messages" class="p-3 space-y-2 overflow-y-auto text-xs leading-relaxed flex-1">
+        <div class="bg-[#FAF3E0]/12 border border-[#D4AF62]/30 rounded-xl p-2.5">
+          أهلاً بكم في <strong>محلات الحوجري للبان الذكر</strong> بسلطنة عمان. اسألوني عن فوائد اللبان الحوجري، أسعار التجزئة والجملة، أو الشحن لدول الخليج.
+        </div>
+      </div>
+      <div class="px-2.5 pb-2 flex flex-wrap gap-1.5">
+        <button type="button" class="chat-chip text-[10px] bg-white/10 hover:bg-white/20 border border-[#D4AF62]/40 rounded-lg px-2 py-1 text-[#F3D79A] cursor-pointer" data-q="الأسعار جملة وتجزئة">جملة وتجزئة</button>
+        <button type="button" class="chat-chip text-[10px] bg-white/10 hover:bg-white/20 border border-[#D4AF62]/40 rounded-lg px-2 py-1 text-[#F3D79A] cursor-pointer" data-q="الشحن لدول الخليج">الشحن للخليج</button>
+        <button type="button" class="chat-chip text-[10px] bg-white/10 hover:bg-white/20 border border-[#D4AF62]/40 rounded-lg px-2 py-1 text-[#F3D79A] cursor-pointer" data-q="فوائد اللبان الحوجري">الفوائد</button>
+      </div>
+      <div class="p-2 bg-[#112F23]/90 border-t border-[#D4AF62]/30 flex gap-1.5">
+        <input id="chat-input" type="text" placeholder="اكتب سؤالك هنا..." class="flex-1 bg-[#FAF3E0] text-[#14382A] text-xs rounded-xl px-3 py-2 outline-none font-semibold" />
+        <button id="chat-send" class="gold-btn rounded-xl px-3 py-2 text-xs cursor-pointer">إرسال</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-24 left-1/2 -translate-x-1/2 z-30 glass-panel text-[#FAF3E0] text-xs font-bold px-4 py-2 rounded-full opacity-0 pointer-events-none transition-opacity duration-300 max-w-[90vw] truncate"></div>
+
+  <!-- Bottom-Left Category Items Shortcut -->
+  <div id="bottom-left-dock" class="fixed bottom-4 left-4 z-20 flex items-center gap-2">
+    <button id="btn-category-items" class="gold-btn rounded-2xl px-3.5 py-2 text-xs flex items-center gap-1.5 shadow-lg cursor-pointer">
+      <span>✨</span><span id="cat-showcase-label">عرض منتجات الفئة (5)</span>
+    </button>
+  </div>
+
+  <!-- Bottom-Right Compact Movement & 360° Look Controls -->
+  <div id="bottom-right-dock" class="fixed bottom-4 right-4 z-20 flex items-end gap-2">
+    <div class="flex flex-col items-center gap-1.5">
+      <div class="flex items-center gap-1.5">
+        <button id="look-left" class="look-btn" title="دوران 360° يسار">⟲</button>
+        <button id="look-up" class="look-btn" title="نظر للأعلى">⌃</button>
+        <button id="look-360" class="look-btn text-[10px]" title="جولة 360° تلقائية">360°</button>
+        <button id="look-down" class="look-btn" title="نظر للأسفل">⌄</button>
+        <button id="look-right" class="look-btn" title="دوران 360° يمين">⟳</button>
+      </div>
+      <button id="move-forward" class="move-btn" title="تقدم للأمام">▲</button>
+      <div class="flex items-center gap-1.5">
+        <button id="move-left" class="move-btn" title="تحرك يساراً">◀</button>
+        <button id="move-reset" class="move-btn text-[11px] text-[#F3D79A]" title="إعادة ضبط الموقع">⌖</button>
+        <button id="move-right" class="move-btn" title="تحرك يميناً">▶</button>
+      </div>
+      <button id="move-backward" class="move-btn" title="رجوع للخلف">▼</button>
+    </div>
+  </div>
+
+  <!-- Product Retail / Wholesale Calculator Modal -->
+  <div id="product-modal" class="fixed inset-0 z-40 hidden bg-black/55 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-[#FAF6EE] border-2 border-[#D4AF62] text-[#14382A] overflow-hidden shadow-2xl">
+      <div class="bg-[#14382A] text-[#FAF3E0] px-5 py-3.5 flex items-center justify-between">
+        <div>
+          <div id="pm-category" class="text-[10px] text-[#F3D79A] font-bold"></div>
+          <h3 id="pm-title" class="text-base font-extrabold"></h3>
+        </div>
+        <button id="pm-close" class="w-8 h-8 rounded-full bg-white/10 text-[#FAF3E0] font-bold cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p id="pm-desc" class="text-xs sm:text-sm leading-relaxed text-[#244D3B] font-semibold"></p>
+
+        <!-- Retail vs Wholesale Switch -->
+        <div class="grid grid-cols-2 gap-2 bg-[#EDE2CE] p-1.5 rounded-2xl border border-[#D4AF62]/50">
+          <button id="mode-retail" class="py-2 rounded-xl text-xs font-extrabold bg-[#14382A] text-[#F3D79A] cursor-pointer">
+            تجزئة (بالحبة)
+          </button>
+          <button id="mode-wholesale" class="py-2 rounded-xl text-xs font-extrabold text-[#14382A] cursor-pointer">
+            جملة (كرتون 12 حبة)
+          </button>
+        </div>
+
+        <!-- Quantity & Live Calculation -->
+        <div class="bg-white rounded-2xl p-3.5 border border-[#D4AF62]/60 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span id="pm-qty-label" class="text-xs font-bold text-[#244D3B]">الكمية (حبة):</span>
+            <div class="flex items-center gap-2">
+              <button id="qty-minus" class="w-8 h-8 rounded-xl bg-[#EDE2CE] font-extrabold text-[#14382A] cursor-pointer">-</button>
+              <span id="pm-qty" class="w-8 text-center font-extrabold text-sm">1</span>
+              <button id="qty-plus" class="w-8 h-8 rounded-xl bg-[#EDE2CE] font-extrabold text-[#14382A] cursor-pointer">+</button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-[#4B6358] font-bold">سعر الوحدة:</span>
+            <span id="pm-unit-price" class="font-extrabold text-[#14382A]">$0</span>
+          </div>
+          <div class="flex items-center justify-between text-sm border-t border-[#D4AF62]/30 pt-2">
+            <span class="font-extrabold text-[#14382A]">الإجمالي التقديري:</span>
+            <span id="pm-total-price" class="font-black text-lg text-[#8A531E]">$0</span>
+          </div>
+          <div id="pm-savings" class="text-[11px] font-bold text-emerald-700 hidden"></div>
+        </div>
+
+        <!-- Optional Customer City/Note -->
+        <input id="pm-note" type="text" placeholder="المدينة أو ملاحظة (مثال: الرياض / مسقط / دبي)..." class="w-full bg-white border border-[#D4AF62]/70 rounded-xl px-3.5 py-2.5 text-xs font-semibold outline-none" />
+
+        <button id="pm-order-wa" class="w-full gold-btn py-3 rounded-2xl text-sm flex items-center justify-center gap-2 shadow-lg cursor-pointer">
+          <span>📲</span><span>إرسال الطلب عبر واتساب (OMAR-3D)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contracting / Partnership Portals Modal -->
+  <div id="contract-modal" class="fixed inset-0 z-40 hidden bg-black/55 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-3xl bg-[#FAF6EE] border-2 border-[#D4AF62] text-[#14382A] overflow-hidden shadow-2xl">
+      <div class="bg-[#14382A] text-[#FAF3E0] px-5 py-3.5 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-[#F3D79A]">بوابات التعاقد والشراكة التجارية</h3>
+          <div class="text-[11px] text-[#E6D8B8]">محلات الحوجري للبان الذكر - سلطنة عمان</div>
+        </div>
+        <button id="cm-close" class="w-8 h-8 rounded-full bg-white/10 text-[#FAF3E0] font-bold cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+          <button type="button" class="gate-option text-right p-3 rounded-2xl border-2 border-[#14382A] bg-white cursor-pointer" data-gate="بوابة محل / متجر تجزئة">
+            <div class="font-extrabold text-[#14382A]">🏪 بوابة محل / متجر</div>
+            <div class="text-[11px] text-[#4B6358] mt-0.5">توريد رفوف وعينات لبان حوجري</div>
+          </button>
+          <button type="button" class="gate-option text-right p-3 rounded-2xl border border-[#D4AF62]/60 bg-white/80 cursor-pointer" data-gate="بوابة موزع جملة خليجي">
+            <div class="font-extrabold text-[#14382A]">📦 بوابة موزع جملة</div>
+            <div class="text-[11px] text-[#4B6358] mt-0.5">أسعار كراتين وكميات تصدير</div>
+          </button>
+          <button type="button" class="gate-option text-right p-3 rounded-2xl border border-[#D4AF62]/60 bg-white/80 cursor-pointer" data-gate="بوابة مسوق بالعمولة">
+            <div class="font-extrabold text-[#14382A]">📣 بوابة مسوق بالعمولة</div>
+            <div class="text-[11px] text-[#4B6358] mt-0.5">عمولات حتى 20% تجزئة / 12% جملة</div>
+          </button>
+          <button type="button" class="gate-option text-right p-3 rounded-2xl border border-[#D4AF62]/60 bg-white/80 cursor-pointer" data-gate="بوابة شريك / وكالة إقليمية">
+            <div class="font-extrabold text-[#14382A]">🌐 بوابة شريك إقليمي</div>
+            <div class="text-[11px] text-[#4B6358] mt-0.5">تمثيل تجاري في الخليج والمنطقة</div>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <input id="cm-name" type="text" placeholder="الاسم الكامل أو اسم الشركة" class="bg-white border border-[#D4AF62]/70 rounded-xl px-3 py-2 text-xs font-semibold outline-none" />
+          <input id="cm-country" type="text" placeholder="الدولة والمدينة (مثال: عُمان / السعودية)" class="bg-white border border-[#D4AF62]/70 rounded-xl px-3 py-2 text-xs font-semibold outline-none" />
+        </div>
+        <input id="cm-notes" type="text" placeholder="المنتجات المطلوبة أو تفاصيل التعاقد..." class="w-full bg-white border border-[#D4AF62]/70 rounded-xl px-3 py-2 text-xs font-semibold outline-none" />
+
+        <button id="cm-submit" class="w-full gold-btn py-3 rounded-2xl text-sm cursor-pointer">
+          إرسال طلب التعاقد عبر واتساب
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Marketer / Seller PIN Dashboard Modal -->
+  <div id="admin-modal" class="fixed inset-0 z-40 hidden bg-black/60 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl glass-panel text-[#FAF3E0] overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 bg-[#0F2A1F] border-b border-[#D4AF62]/40 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-[#F3D79A]">لوحة المسوق والبائع (محمية برمز PIN)</h3>
+          <div class="text-[10px] text-[#E6D8B8]">تتبع العمولات وإدارة وضع البائع</div>
+        </div>
+        <button id="admin-close" class="w-8 h-8 rounded-full bg-white/10 text-[#FAF3E0] font-bold cursor-pointer">✕</button>
+      </div>
+
+      <div class="p-5">
+        <div id="admin-lock" class="space-y-3">
+          <p class="text-xs text-[#E6D8B8]">أدخل رمز PIN للوصول إلى إحصائيات العمولات وتفعيل وضع البائع.</p>
+          <input id="admin-pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="أدخل رمز PIN (1234)" class="w-full bg-[#FAF6EE] text-[#14382A] rounded-xl px-3.5 py-2.5 text-sm font-extrabold outline-none text-center tracking-widest" />
+          <button id="admin-unlock" class="w-full gold-btn py-2.5 rounded-xl text-sm cursor-pointer">دخول اللوحة</button>
+        </div>
+
+        <div id="admin-stats" class="hidden space-y-3.5">
+          <div class="grid grid-cols-2 gap-2.5 text-center">
+            <div class="bg-white/10 rounded-2xl p-3 border border-[#D4AF62]/30">
+              <div class="text-[11px] text-[#E6D8B8]">طلبات التجزئة</div>
+              <div id="stat-retail-count" class="text-xl font-black text-[#F3D79A]">0</div>
+            </div>
+            <div class="bg-white/10 rounded-2xl p-3 border border-[#D4AF62]/30">
+              <div class="text-[11px] text-[#E6D8B8]">طلبات الجملة</div>
+              <div id="stat-wholesale-count" class="text-xl font-black text-[#F3D79A]">0</div>
+            </div>
+          </div>
+
+          <div class="bg-white/10 rounded-2xl p-3.5 border border-[#D4AF62]/40 space-y-1.5 text-xs">
+            <div class="flex justify-between">
+              <span class="text-[#E6D8B8]">إجمالي المبيعات التقديرية:</span>
+              <strong id="stat-total-sales" class="text-[#F3D79A]">$0</strong>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-[#E6D8B8]">عمولتك التقديرية (20% / 12%):</span>
+              <strong id="stat-commission" class="text-emerald-300">$0</strong>
+            </div>
+          </div>
+
+          <!-- Seller Mode Toggle & Controls (PIN Protected) -->
+          <div class="bg-white/10 rounded-2xl p-3.5 border border-[#D4AF62]/40 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-extrabold text-[#F3D79A]">وضع البائع</div>
+                <div id="seller-mode-status" class="text-[11px] text-[#E6D8B8]">مغلق (وضع الزبون نشط)</div>
+              </div>
+              <button id="btn-toggle-seller" class="gold-btn px-3 py-1.5 rounded-xl text-xs cursor-pointer">تفعيل وضع البائع</button>
+            </div>
+            <div id="seller-actions" class="hidden flex items-center gap-2 pt-1">
+              <button id="btn-open-add-product" class="flex-1 gold-btn py-2 rounded-xl text-xs cursor-pointer">+ إضافة منتج</button>
+              <button id="btn-return-buyer" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold cursor-pointer">العودة لوضع الزبون</button>
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <button id="admin-demo-add" class="flex-1 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold cursor-pointer">
+              + تسجيل طلب تجريبي
+            </button>
+            <button id="admin-lock-btn" class="px-3 py-2 rounded-xl bg-rose-900/60 hover:bg-rose-900/80 text-xs font-bold cursor-pointer">
+              قفل PIN
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Seller-Only Add Product Modal -->
+  <div id="add-product-modal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-[#FAF6EE] border-2 border-[#D4AF62] text-[#14382A] overflow-hidden shadow-2xl">
+      <div class="bg-[#14382A] text-[#FAF3E0] px-5 py-3.5 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-[#F3D79A]">+ إضافة منتج جديد (وضع البائع)</h3>
+          <div class="text-[10px] text-[#E6D8B8]">يُحفظ تلقائياً في الفئة المختارة</div>
+        </div>
+        <button id="ap-close" class="w-8 h-8 rounded-full bg-white/10 text-[#FAF3E0] font-bold cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <div>
+          <label class="block font-bold mb-1">اسم المنتج</label>
+          <input id="ap-name" type="text" placeholder="مثال: لوشن اللبان بالمسك الطبيعي" class="w-full bg-white border border-[#D4AF62]/70 rounded-xl px-3 py-2 font-semibold outline-none" />
+        </div>
+        <div>
+          <label class="block font-bold mb-1">الفئة</label>
+          <select id="ap-category" class="w-full bg-white border border-[#D4AF62]/70 rounded-xl px-3 py-2 font-bold outline-none">
+            <option value="incense">البخور والعطور</option>
+            <option value="skincare">العناية بالبشرة</option>
+            <option value="videos">الفيديو والشرح</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-bold mb-1">سعر التجزئة ($)</label>
+            <input id="ap-retail" type="number" min="1" value="16" class="w-full bg-white border border-[#D4AF62]/70 rounded-xl px-3 py-2 font-bold outline-none" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">سعر الجملة - كرتون ($)</label>
+            <input id="ap-wholesale" type="number" min="1" value="150" class="w-full bg-white border border-[#D4AF62]/70 rounded-xl px-3 py-2 font-bold outline-none" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold mb-1">وصف مختصر</label>
+          <textarea id="ap-desc" rows="2" placeholder="وصف قصير ومغري للمنتج..." class="w-full bg-white border border-[#D4AF62]/70 rounded-xl px-3 py-2 font-semibold outline-none"></textarea>
+        </div>
+        <button id="ap-save" class="w-full gold-btn py-3 rounded-2xl text-sm cursor-pointer">حفظ المنتج في المعرض</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Category Items Modal -->
+  <div id="category-items-modal" class="fixed inset-0 z-40 hidden bg-black/55 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-3xl bg-[#FAF6EE] border-2 border-[#D4AF62] text-[#14382A] overflow-hidden shadow-2xl">
+      <div class="bg-[#14382A] text-[#FAF3E0] px-5 py-3.5 flex items-center justify-between">
+        <div>
+          <h3 id="cim-title" class="text-base font-extrabold text-[#F3D79A]"></h3>
+          <div id="cim-subtitle" class="text-[11px] text-[#E6D8B8]"></div>
+        </div>
+        <button id="cim-close" class="w-8 h-8 rounded-full bg-white/10 text-[#FAF3E0] font-bold cursor-pointer">✕</button>
+      </div>
+      <div id="cim-list" class="p-5 space-y-2.5 max-h-[65vh] overflow-y-auto text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Sub-Room Info Modal for Portal Doors -->
+  <div id="room-modal" class="fixed inset-0 z-40 hidden bg-black/55 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-[#FAF6EE] border-2 border-[#D4AF62] text-[#14382A] overflow-hidden shadow-2xl">
+      <div class="bg-[#14382A] text-[#FAF3E0] px-5 py-3.5 flex items-center justify-between">
+        <h3 id="rm-title" class="text-base font-extrabold text-[#F3D79A]"></h3>
+        <button id="rm-close" class="w-8 h-8 rounded-full bg-white/10 text-[#FAF3E0] font-bold cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p id="rm-desc" class="text-xs sm:text-sm leading-relaxed text-[#244D3B] font-semibold"></p>
+        <div id="rm-items" class="space-y-2 text-xs"></div>
+        <div class="flex gap-2">
+          <button id="rm-browse" class="flex-1 gold-btn py-2.5 rounded-2xl text-xs cursor-pointer">تصفح منتجات الغرفة</button>
+          <button id="rm-whatsapp" class="px-4 py-2.5 rounded-2xl bg-[#14382A] text-[#F3D79A] text-xs font-extrabold cursor-pointer">استفسار واتساب</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. Dynamic WhatsApp Link & Persistence Keys
+    // =========================================================================
+    const WA_DIGITS = ["967", "737", "219", "181"].join("");
+    function sendToWhatsApp(msg) {
+      const domain = ["wa", "me"].join(".");
+      const url = "https://" + domain + "/" + WA_DIGITS + "?text=" + encodeURIComponent(msg);
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+
+    const ADMIN_PIN = "1234";
+    const STORAGE_KEY = "hojri_3d_stats_v1";
+    const CUSTOM_PRODUCTS_KEY = "hojri_3d_custom_products_v1";
+
+    const defaultStats = {
+      retailCount: 0,
+      wholesaleCount: 0,
+      totalSalesUsd: 0,
+      commissionUsd: 0
+    };
+
+    function loadStats() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? Object.assign({}, defaultStats, JSON.parse(raw)) : Object.assign({}, defaultStats);
+      } catch (e) {
+        return Object.assign({}, defaultStats);
+      }
+    }
+
+    function saveStats(nextStats) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextStats));
+      } catch (e) {}
+    }
+
+    let stats = loadStats();
+    let sellerModeActive = false;
+    let activeCategory = "all";
+    let adminUnlocked = false;
+
+    // =========================================================================
+    // 2. Category Themes, Products & Portal Doors
+    // =========================================================================
+    const CATEGORY_THEMES = {
+      all: {
+        key: "all",
+        name: "الصالة الرئيسية",
+        badge: "الصالة الرئيسية • جميع الفئات",
+        greeting: "أهلاً بكم في محلات الحوجري للبان الذكر الحوجري بسلطنة عمان. أنا أمامكم للترحيب؛ يمكنكم التوجه إلى أبواب الغرف على اليسار أو استعراض المنتجات.",
+        spawnPos: [0, 1.85, 2.35],
+        spawnYaw: 0,
+        spawnPitch: 0.04,
+        bgHex: 0xE8DEC8,
+        fogHex: 0xE8DEC8,
+        ambientHex: 0xFFF7E4,
+        wallBase: "#E8DEC8",
+        wallMid: "#EFE6D2",
+        wallBottom: "#DECFA9",
+        bandTop: "rgba(232, 184, 194, 0.36)",
+        bandBottom: "rgba(196, 122, 56, 0.28)",
+        panelEven: "rgba(29, 74, 56, 0.15)",
+        panelOdd: "rgba(232, 184, 194, 0.20)",
+        floorBase: "#EDE2CE",
+        floorTile: "rgba(29, 74, 56, 0.14)",
+        floorAccent: "rgba(212, 175, 98, 0.55)",
+        ceilingBase: "#E6DAC2",
+        ceilingGlow: "#FFF6DC",
+        trimHex: 0x14382A,
+        accentHex: 0xD4AF62,
+        doorGlowHex: 0xE2C17A,
+        matColor: 0x1D4A38
+      },
+      incense: {
+        key: "incense",
+        name: "غرفة البخور والعطور",
+        badge: "غرفة البخور والعطور • عنبر وذهبي عتيق",
+        greeting: "مرحباً بكم في غرفة البخور والعطور بمحلات الحوجري؛ حيث اللبان الذكر الحوجري وعيدان التعطير الفاخرة للمجالس.",
+        spawnPos: [-1.8, 1.85, 1.5],
+        spawnYaw: 0.25,
+        spawnPitch: 0.04,
+        bgHex: 0xEBD8BE,
+        fogHex: 0xE7D1B2,
+        ambientHex: 0xFFE9C7,
+        wallBase: "#E7D2B3",
+        wallMid: "#F1E1C8",
+        wallBottom: "#D9B686",
+        bandTop: "rgba(196, 122, 56, 0.42)",
+        bandBottom: "rgba(138, 83, 30, 0.36)",
+        panelEven: "rgba(196, 122, 56, 0.22)",
+        panelOdd: "rgba(212, 175, 98, 0.22)",
+        floorBase: "#E4CFAF",
+        floorTile: "rgba(138, 83, 30, 0.20)",
+        floorAccent: "rgba(196, 122, 56, 0.65)",
+        ceilingBase: "#DEC5A0",
+        ceilingGlow: "#FFE7BA",
+        trimHex: 0x5D2B10,
+        accentHex: 0xC47A38,
+        doorGlowHex: 0xF0BE78,
+        matColor: 0x6E3716
+      },
+      skincare: {
+        key: "skincare",
+        name: "غرفة العناية بالبشرة",
+        badge: "غرفة العناية بالبشرة • وردي لؤلؤي وزمردي",
+        greeting: "أهلاً بكم في غرفة العناية بالبشرة؛ تركيبات طبيعية من اللبان العُماني والورد والأرغان والمر لترطيب وإشراقة يومية.",
+        spawnPos: [1.6, 1.85, 1.7],
+        spawnYaw: -0.22,
+        spawnPitch: 0.04,
+        bgHex: 0xF0E1E4,
+        fogHex: 0xEEDCE0,
+        ambientHex: 0xFFF0F4,
+        wallBase: "#EFE1E4",
+        wallMid: "#F8EFF1",
+        wallBottom: "#E3C8CE",
+        bandTop: "rgba(232, 184, 194, 0.55)",
+        bandBottom: "rgba(45, 106, 79, 0.24)",
+        panelEven: "rgba(232, 184, 194, 0.28)",
+        panelOdd: "rgba(45, 106, 79, 0.14)",
+        floorBase: "#F3E5E8",
+        floorTile: "rgba(194, 118, 138, 0.20)",
+        floorAccent: "rgba(45, 106, 79, 0.45)",
+        ceilingBase: "#EAD5DA",
+        ceilingGlow: "#FFF2F6",
+        trimHex: 0x1D4A38,
+        accentHex: 0xE8B8C2,
+        doorGlowHex: 0xF7CBD5,
+        matColor: 0x7A3D4D
+      },
+      videos: {
+        key: "videos",
+        name: "قاعة الفيديو والشرح",
+        badge: "قاعة الفيديو والشرح • زمردي ملكي وذهبي",
+        greeting: "مرحباً بكم في قاعة الفيديو والشرح؛ استعرضوا عروض المنتجات وطريقة الاستخدام ودليل الموزعين في دول الخليج.",
+        spawnPos: [0, 1.85, 2.8],
+        spawnYaw: 0,
+        spawnPitch: 0.05,
+        bgHex: 0xDFEAE3,
+        fogHex: 0xD8E6DD,
+        ambientHex: 0xE9F7EE,
+        wallBase: "#DCE9E1",
+        wallMid: "#ECF4EF",
+        wallBottom: "#C4D9CC",
+        bandTop: "rgba(26, 66, 49, 0.34)",
+        bandBottom: "rgba(212, 175, 98, 0.38)",
+        panelEven: "rgba(26, 66, 49, 0.20)",
+        panelOdd: "rgba(212, 175, 98, 0.18)",
+        floorBase: "#DCE9E1",
+        floorTile: "rgba(26, 66, 49, 0.22)",
+        floorAccent: "rgba(212, 175, 98, 0.62)",
+        ceilingBase: "#CBE0D3",
+        ceilingGlow: "#EFFFF5",
+        trimHex: 0x1A4231,
+        accentHex: 0xD4AF62,
+        doorGlowHex: 0x7FD1A7,
+        matColor: 0x1A4231
+      }
+    };
+
+    const BASE_PRODUCTS = [
+      {
+        id: "incense-sticks",
+        categoryKey: "incense",
+        category: "التعطير المنزلي الفاخر",
+        title: "عيدان اللبان المعطرة الفاخرة",
+        shortLabel: "عيدان اللبان\n10 روائح فاخرة",
+        desc: "تجربة عطرية راقية تدوم طويلاً بـ 10 روائح متنوعة للمنازل والمكاتب والمجالس من اللبان العُماني الأصيل.",
+        retailUsd: 12,
+        wholesaleBoxUsd: 110,
+        accent: "#C8A45D",
+        bgGrad: ["#5D2B10", "#C47A38"]
+      },
+      {
+        id: "rose-cream",
+        categoryKey: "skincare",
+        category: "عناية وترطيب البشرة",
+        title: "كريم اللبان بالورد الطبيعي",
+        shortLabel: "كريم اللبان\nبالورد الطبيعي",
+        desc: "ترطيب كامل بعمق وشد للبشرة بتركيبة غنية تجمع بين خلاصة الورد الطبيعي واللبان الذكر العُماني.",
+        retailUsd: 18,
+        wholesaleBoxUsd: 168,
+        accent: "#E8B8C2",
+        bgGrad: ["#6E2E3E", "#E8B8C2"]
+      },
+      {
+        id: "vaseline",
+        categoryKey: "skincare",
+        category: "حماية وتغذية يومية",
+        title: "فازلين اللبان العماني الأصلي",
+        shortLabel: "فازلين اللبان\nالعماني (50ml)",
+        desc: "مصنوع من اللبان العُماني لتغذية البشرة وحمايتها ومنع الجفاف على مدار اليوم بجودة موثقة.",
+        retailUsd: 10,
+        wholesaleBoxUsd: 92,
+        accent: "#D4AF62",
+        bgGrad: ["#14382A", "#8A6525"]
+      },
+      {
+        id: "cucumber-toner",
+        categoryKey: "skincare",
+        category: "التونر الطبيعي",
+        title: "تونر اللبان بالخيار الطبيعي",
+        shortLabel: "تونر اللبان\nبالخيار الطبيعي",
+        desc: "انتعاش وعناية يومية بلمسة الخيار الطبيعي واللبان العُماني لتهدئة البشرة وتنقية المسام.",
+        retailUsd: 14,
+        wholesaleBoxUsd: 130,
+        accent: "#5A9B76",
+        bgGrad: ["#1D4A38", "#65A87E"]
+      },
+      {
+        id: "myrrh-toner",
+        categoryKey: "videos",
+        category: "روتين العناية المتقدم",
+        title: "تونر المر باللبان العماني",
+        shortLabel: "تونر المر\nباللبان العماني",
+        desc: "خطوة لطيفة ومغذية في روتين العناية اليومي تجمع بين نقاء المر واللبان الذكر العُماني.",
+        retailUsd: 15,
+        wholesaleBoxUsd: 138,
+        accent: "#C47A38",
+        bgGrad: ["#1A4231", "#C8A45D"]
+      }
+    ];
+
+    function loadCustomProducts() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_PRODUCTS_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveCustomProducts(list) {
+      try {
+        localStorage.setItem(CUSTOM_PRODUCTS_KEY, JSON.stringify(list));
+      } catch (e) {}
+    }
+
+    function getAllProducts() {
+      return BASE_PRODUCTS.concat(loadCustomProducts());
+    }
+
+    function getProductsForCategory(catKey) {
+      const all = getAllProducts();
+      if (catKey === "all") return all;
+      const filtered = all.filter((p) => p.categoryKey === catKey);
+      return filtered.length ? filtered : all.slice(0, 3);
+    }
+
+    const ROOM_PORTALS = [
+      {
+        catKey: "incense",
+        title: "غرفة البخور والعطور",
+        doorLabel: "غرفة البخور\nوالعطور",
+        color: 0xC8A45D,
+        pos: [-9.22, 2.05, -3.4],
+        rotY: Math.PI / 2,
+        desc: "تضم تشكيلة البخور واللبان الذكر الحوجري، عيدان اللبان المعطرة بعشر روائح، والمباخر الفاخرة للمجالس والخليج.",
+        items: ["• حبوب لبان ذكر حوجري (تجزئة وجملة)", "• عيدان اللبان المعطرة الفاخرة (10 روائح)", "• باقات ضيافة وتعطير المنازل"]
+      },
+      {
+        catKey: "skincare",
+        title: "غرفة العناية بالبشرة",
+        doorLabel: "غرفة العناية\nبالبشرة",
+        color: 0xE8B8C2,
+        pos: [-9.22, 2.05, 0.2],
+        rotY: Math.PI / 2,
+        desc: "تضم التونر الطبيعي (الخيار، الورد، المر)، لوشن البابايا والمسك، زيت الأرغان، سنفرة اللبان، الكريم، والفازلين.",
+        items: ["• باقة الإشراقة والنضارة (تونر ورد + كريم + سنفرة)", "• باقة الترطيب العميق (فازلين + لوشن + أرغان)", "• تونر المر واللوشن اليومي"]
+      },
+      {
+        catKey: "videos",
+        title: "قاعة الفيديو والشرح",
+        doorLabel: "قاعة الفيديو\nوالشرح",
+        color: 0x3D8B68,
+        pos: [-9.22, 2.05, 5.2],
+        rotY: Math.PI / 2,
+        desc: "شاهد عروضاً مرئية وشرحاً تفصيلياً لطريقة استخدام منتجات اللبان العُماني وتجارب العملاء في دول الخليج.",
+        items: ["• فيديو تعريف بمحلات الحوجري - سلطنة عمان", "• شرح روتين العناية الصباحي والمسائي", "• دليل التجار والموزعين"]
+      }
+    ];
+
+    // =========================================================================
+    // 3. Procedural Canvas Textures
+    // =========================================================================
+    function createMarbleFloorTexture(themeKey) {
+      const theme = CATEGORY_THEMES[themeKey] || CATEGORY_THEMES.all;
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext("2d");
+
+      ctx.fillStyle = theme.floorBase;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Diamond inlay tinted to active category
+      ctx.fillStyle = theme.floorTile;
+      ctx.beginPath();
+      ctx.moveTo(256, 48);
+      ctx.lineTo(464, 256);
+      ctx.lineTo(256, 464);
+      ctx.lineTo(48, 256);
+      ctx.closePath();
+      ctx.fill();
+
+      // Category-matched borders & marble veins
+      ctx.strokeStyle = theme.floorAccent;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(14, 14, 484, 484);
+
+      ctx.strokeStyle = "rgba(196, 122, 56, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 120);
+      ctx.quadraticCurveTo(210, 180, 512, 95);
+      ctx.moveTo(0, 390);
+      ctx.quadraticCurveTo(280, 310, 512, 430);
+      ctx.stroke();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(6, 6);
+      return tex;
+    }
+
+    function createWainscotingWallTexture(themeKey) {
+      const theme = CATEGORY_THEMES[themeKey] || CATEGORY_THEMES.all;
+      const c = document.createElement("canvas");
+      c.width = 1024;
+      c.height = 512;
+      const ctx = c.getContext("2d");
+
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, 512);
+      bgGrad.addColorStop(0, theme.wallBase);
+      bgGrad.addColorStop(0.55, theme.wallMid);
+      bgGrad.addColorStop(1, theme.wallBottom);
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, 1024, 512);
+
+      ctx.fillStyle = theme.bandTop;
+      ctx.fillRect(0, 68, 1024, 24);
+
+      ctx.fillStyle = theme.bandBottom;
+      ctx.fillRect(0, 344, 1024, 18);
+
+      const bayWidth = 256;
+      for (let i = 0; i < 4; i++) {
+        const bx = i * bayWidth;
+        ctx.fillStyle = i % 2 === 0 ? theme.panelEven : theme.panelOdd;
+        ctx.fillRect(bx + 18, 106, bayWidth - 36, 224);
+
+        ctx.strokeStyle = "#C8A45D";
+        ctx.lineWidth = 4;
+        ctx.strokeRect(bx + 18, 106, bayWidth - 36, 224);
+
+        ctx.strokeStyle = "rgba(29, 74, 56, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx + 28, 116, bayWidth - 56, 204);
+
+        ctx.fillStyle = theme.panelEven;
+        ctx.fillRect(bx + 18, 372, bayWidth - 36, 114);
+        ctx.strokeStyle = "#C47A38";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(bx + 18, 372, bayWidth - 36, 114);
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 1);
+      return tex;
+    }
+    function createCeilingTexture(themeKey) {
+      const theme = CATEGORY_THEMES[themeKey] || CATEGORY_THEMES.all;
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = theme.ceilingBase;
+      ctx.fillRect(0, 0, 512, 512);
+
+      ctx.strokeStyle = "#" + theme.trimHex.toString(16).padStart(6, "0");
+      ctx.lineWidth = 10;
+      ctx.strokeRect(18, 18, 476, 476);
+
+      ctx.strokeStyle = "#D4AF62";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(36, 36, 440, 440);
+
+      const glow = ctx.createRadialGradient(256, 256, 20, 256, 256, 200);
+      glow.addColorStop(0, theme.ceilingGlow);
+      glow.addColorStop(0.7, theme.wallMid);
+      glow.addColorStop(1, theme.ceilingBase);
+      ctx.fillStyle = glow;
+      ctx.fillRect(54, 54, 404, 404);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 3);
+      return tex;
+    }
+
+    function createBannerTexture(line1, line2) {
+      const c = document.createElement("canvas");
+      c.width = 1024;
+      c.height = 256;
+      const ctx = c.getContext("2d");
+
+      const grad = ctx.createLinearGradient(0, 0, 1024, 256);
+      grad.addColorStop(0, "#14382A");
+      grad.addColorStop(0.5, "#1E523D");
+      grad.addColorStop(1, "#14382A");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 1024, 256);
+
+      ctx.strokeStyle = "#E2C17A";
+      ctx.lineWidth = 10;
+      ctx.strokeRect(14, 14, 996, 228);
+
+      ctx.fillStyle = "#F7E3AE";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "900 54px Cairo, sans-serif";
+      ctx.fillText(line1, 512, line2 ? 96 : 128);
+
+      if (line2) {
+        ctx.fillStyle = "#FAF3E0";
+        ctx.font = "700 38px Cairo, sans-serif";
+        ctx.fillText(line2, 512, 174);
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createDoorTexture(label, colorHex) {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 768;
+      const ctx = c.getContext("2d");
+
+      const hexStr = "#" + colorHex.toString(16).padStart(6, "0");
+      const grad = ctx.createLinearGradient(0, 0, 0, 768);
+      grad.addColorStop(0, "#14382A");
+      grad.addColorStop(0.5, hexStr);
+      grad.addColorStop(1, "#14382A");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 768);
+
+      ctx.strokeStyle = "#E2C17A";
+      ctx.lineWidth = 18;
+      ctx.strokeRect(22, 22, 468, 724);
+
+      ctx.fillStyle = "#FFF5D6";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const lines = label.split("\n");
+      ctx.font = "900 54px Cairo, sans-serif";
+      lines.forEach((ln, i) => {
+        ctx.fillText(ln, 256, 330 + i * 74);
+      });
+
+      ctx.fillStyle = "#E2C17A";
+      ctx.font = "700 30px Cairo, sans-serif";
+      ctx.fillText("اضغط للدخول", 256, 540);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createPosterTexture(product) {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 640;
+      const ctx = c.getContext("2d");
+
+      const grad = ctx.createLinearGradient(0, 0, 0, 640);
+      grad.addColorStop(0, product.bgGrad[0]);
+      grad.addColorStop(1, product.bgGrad[1]);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 640);
+
+      // Cream inner card
+      ctx.fillStyle = "#FAF6EE";
+      ctx.fillRect(34, 34, 444, 572);
+
+      ctx.strokeStyle = product.accent;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(46, 46, 420, 548);
+
+      // Top badge
+      ctx.fillStyle = "#14382A";
+      ctx.fillRect(76, 76, 360, 52);
+      ctx.fillStyle = "#F3D79A";
+      ctx.font = "800 24px Cairo, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(product.category, 256, 102);
+
+      // Decorative bottle/jar silhouette
+      ctx.fillStyle = "#14382A";
+      ctx.beginPath();
+      ctx.roundRect(186, 175, 140, 195, 24);
+      ctx.fill();
+      ctx.fillStyle = product.accent;
+      ctx.fillRect(198, 225, 116, 86);
+      ctx.fillStyle = "#FAF6EE";
+      ctx.font = "900 22px Cairo, sans-serif";
+      ctx.fillText("الحوجري", 256, 268);
+
+      // Product Title
+      ctx.fillStyle = "#14382A";
+      ctx.font = "900 32px Cairo, sans-serif";
+      const lines = product.shortLabel.split("\n");
+      lines.forEach((ln, idx) => {
+        ctx.fillText(ln, 256, 425 + idx * 42);
+      });
+
+      // Prices bar
+      ctx.fillStyle = "#EDE2CE";
+      ctx.fillRect(76, 518, 360, 54);
+      ctx.fillStyle = "#8A531E";
+      ctx.font = "900 24px Cairo, sans-serif";
+      ctx.fillText("تجزئة $" + product.retailUsd + "  |  جملة $" + product.wholesaleBoxUsd, 256, 545);
+
+      return new THREE.CanvasTexture(c);
+    }
+
+    // =========================================================================
+    // 4. Three.js Scene, Avatar, Waiting Chairs & Posters
+    // =========================================================================
+    let scene, camera, renderer, raycaster, pointer;
+    let interactiveMeshes = [];
+    let posterGroup;
+    let floorMatRef, ceilingMatRef, wallMatRef, skirtMatRef, corniceMatRef, accentMatRef, sceneGoldMatRef = null;
+    let ambientLightRef, floorBorderMatRef, floorGoldBorderMatRef;
+    let portalEntries = [];
+    let avatarHead, avatarMouth, avatarLeftEye, avatarRightEye, avatarGroup, avatarBadgeMesh;
+    let isSpeaking = false;
+    let speechTimer = 0;
+    let activeRoom = null;
+    let currentProduct = null;
+    let orderMode = "retail";
+    let orderQty = 1;
+    let selectedGate = "بوابة محل / متجر تجزئة";
+
+    const moveState = { forward: false, backward: false, left: false, right: false };
+    const lookState = { left: false, right: false, up: false, down: false };
+    let autoTour360 = false;
+    let yaw = 0;
+    let pitch = 0.04;
+    let isDragging = false;
+    let prevPointer = { x: 0, y: 0 };
+    let pointerDownPos = { x: 0, y: 0 };
+    let hasWelcomedOnLoad = false;
+
+    function placeCameraAtCategorySpawn(catKey) {
+      const theme = CATEGORY_THEMES[catKey] || CATEGORY_THEMES.all;
+      const [sx, sy, sz] = theme.spawnPos || [0, 1.85, 2.35];
+      camera.position.set(sx, sy, sz);
+      yaw = theme.spawnYaw ?? 0;
+      pitch = theme.spawnPitch ?? 0.04;
+      autoTour360 = false;
+      const tourBtn = document.getElementById("look-360");
+      if (tourBtn) tourBtn.classList.remove("active");
+    }
+
+    function createUpholsteredChair(goldMat, cushionHex) {
+      const chair = new THREE.Group();
+      const velvetMat = new THREE.MeshStandardMaterial({ color: cushionHex, roughness: 0.78, metalness: 0.04 });
+
+      const legGeo = new THREE.CylinderGeometry(0.032, 0.02, 0.44, 10);
+      const legCoords = [[-0.27, -0.25], [0.27, -0.25], [-0.27, 0.25], [0.27, 0.25]];
+      legCoords.forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(legGeo, goldMat);
+        leg.position.set(lx, 0.22, lz);
+        leg.rotation.z = lx < 0 ? 0.09 : -0.09;
+        leg.rotation.x = lz < 0 ? -0.08 : 0.08;
+        chair.add(leg);
+      });
+
+      const seatFrame = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.08, 0.62), goldMat);
+      seatFrame.position.y = 0.46;
+      chair.add(seatFrame);
+
+      const seatCushion = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.12, 0.56), velvetMat);
+      seatCushion.position.y = 0.54;
+      chair.add(seatCushion);
+
+      const backFrame = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.54, 0.07), goldMat);
+      backFrame.position.set(0, 0.82, -0.27);
+      backFrame.rotation.x = -0.08;
+      chair.add(backFrame);
+
+      const backCushion = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.44, 0.08), velvetMat);
+      backCushion.position.set(0, 0.83, -0.22);
+      backCushion.rotation.x = -0.08;
+      chair.add(backCushion);
+
+      [-0.33, 0.33].forEach((ax) => {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.54), goldMat);
+        arm.position.set(ax, 0.68, 0);
+        chair.add(arm);
+        const armPad = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 0.44), velvetMat);
+        armPad.position.set(ax, 0.73, 0.02);
+        chair.add(armPad);
+      });
+
+      return chair;
+    }
+
+    function buildWaitingSets(goldMat, emeraldMat) {
+      const rightSet = new THREE.Group();
+      rightSet.position.set(7.7, 0, 0);
+      rightSet.rotation.y = -Math.PI / 2;
+
+      const rChair1 = createUpholsteredChair(goldMat, 0xF3E6CE);
+      rChair1.position.set(-1.35, 0, 0);
+      rightSet.add(rChair1);
+
+      const rChair2 = createUpholsteredChair(goldMat, 0xF3E6CE);
+      rChair2.position.set(1.35, 0, 0);
+      rightSet.add(rChair2);
+
+      const rTableTop = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.06, 24), goldMat);
+      rTableTop.position.y = 0.58;
+      rightSet.add(rTableTop);
+
+      const rTableMarble = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.41, 0.41, 0.065, 24),
+        new THREE.MeshStandardMaterial({ color: 0xFAF6EE, roughness: 0.25 })
+      );
+      rTableMarble.position.y = 0.585;
+      rightSet.add(rTableMarble);
+
+      const rPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.22, 0.56, 16), emeraldMat);
+      rPedestal.position.y = 0.28;
+      rightSet.add(rPedestal);
+
+      const rBurner = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.14, 16), goldMat);
+      rBurner.position.y = 0.68;
+      rightSet.add(rBurner);
+
+      const rIncenseGlow = new THREE.Mesh(
+        new THREE.SphereGeometry(0.065, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xFFDF9E })
+      );
+      rIncenseGlow.position.y = 0.77;
+      rightSet.add(rIncenseGlow);
+      scene.add(rightSet);
+
+      const leftSet = new THREE.Group();
+      leftSet.position.set(-7.35, 0, 2.05);
+      leftSet.rotation.y = Math.PI / 2;
+
+      const lChair1 = createUpholsteredChair(goldMat, 0xE8B8C2);
+      lChair1.position.set(-1.1, 0, 0);
+      lChair1.scale.setScalar(0.92);
+      leftSet.add(lChair1);
+
+      const lChair2 = createUpholsteredChair(goldMat, 0xE8B8C2);
+      lChair2.position.set(1.1, 0, 0);
+      lChair2.scale.setScalar(0.92);
+      leftSet.add(lChair2);
+
+      const lTableTop = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.06, 20), goldMat);
+      lTableTop.position.y = 0.54;
+      leftSet.add(lTableTop);
+
+      const lPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.19, 0.52, 14), emeraldMat);
+      lPedestal.position.y = 0.26;
+      leftSet.add(lPedestal);
+
+      const lBurner = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.07, 0.12, 14), goldMat);
+      lBurner.position.y = 0.63;
+      leftSet.add(lBurner);
+      scene.add(leftSet);
+    }
+
+    function rebuildCategoryPosters(goldMat) {
+      if (!posterGroup) {
+        posterGroup = new THREE.Group();
+        scene.add(posterGroup);
+      }
+      while (posterGroup.children.length) {
+        const child = posterGroup.children[0];
+        if (child.material && child.material.map) {
+          child.material.map.dispose();
+        }
+        posterGroup.remove(child);
+      }
+
+      const roomProducts = getProductsForCategory(activeCategory);
+      const slots = [
+        { pos: [-5.8, 2.75, -7.22], rotY: 0 },
+        { pos: [-2.9, 2.75, -7.22], rotY: 0 },
+        { pos: [2.9, 2.75, -7.22], rotY: 0 },
+        { pos: [5.8, 2.75, -7.22], rotY: 0 },
+        { pos: [9.22, 2.75, -2.5], rotY: -Math.PI / 2 }
+      ];
+
+      roomProducts.slice(0, slots.length).forEach((product, idx) => {
+        const slot = slots[idx];
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(2.35, 2.9, 0.1), goldMat);
+        frame.position.set(slot.pos[0], slot.pos[1], slot.pos[2] - 0.04);
+        frame.rotation.y = slot.rotY;
+        posterGroup.add(frame);
+
+        const poster = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.15, 2.7),
+          new THREE.MeshBasicMaterial({ map: createPosterTexture(product) })
+        );
+        poster.position.set(slot.pos[0], slot.pos[1], slot.pos[2] + (slot.rotY === 0 ? 0.02 : 0));
+        if (slot.rotY !== 0) poster.position.x = slot.pos[0] - 0.02;
+        poster.rotation.y = slot.rotY;
+        poster.userData = { action: "product", product };
+        posterGroup.add(poster);
+        interactiveMeshes.push(poster);
+      });
+    }
+
+    function enterCategoryRoom(catKey, options = {}) {
+      const { speakGreeting = true, openModal = false, portalData = null } = options;
+      activeCategory = catKey;
+      const theme = CATEGORY_THEMES[catKey] || CATEGORY_THEMES.all;
+
+      document.querySelectorAll(".cat-pill").forEach((pill) => {
+        pill.classList.toggle("active", pill.dataset.cat === catKey);
+      });
+
+      const itemsCount = getProductsForCategory(catKey).length;
+      document.getElementById("cat-showcase-label").textContent = "عرض منتجات الفئة (" + itemsCount + ")";
+
+      if (scene) {
+        scene.background = new THREE.Color(theme.bgHex);
+        scene.fog = new THREE.Fog(theme.fogHex, 20, 42);
+      }
+      if (ambientLightRef) ambientLightRef.color.setHex(theme.ambientHex);
+      if (floorMatRef) {
+        if (floorMatRef.map) floorMatRef.map.dispose();
+        floorMatRef.map = createMarbleFloorTexture(catKey);
+        floorMatRef.needsUpdate = true;
+      }
+      if (ceilingMatRef) {
+        if (ceilingMatRef.map) ceilingMatRef.map.dispose();
+        ceilingMatRef.map = createCeilingTexture(catKey);
+        ceilingMatRef.needsUpdate = true;
+      }
+      if (wallMatRef) {
+        if (wallMatRef.map) wallMatRef.map.dispose();
+        wallMatRef.map = createWainscotingWallTexture(catKey);
+        wallMatRef.needsUpdate = true;
+      }
+      if (skirtMatRef) skirtMatRef.color.setHex(theme.trimHex);
+      if (corniceMatRef) corniceMatRef.color.setHex(theme.trimHex);
+      if (accentMatRef) accentMatRef.color.setHex(theme.accentHex);
+      if (floorBorderMatRef) floorBorderMatRef.color.setHex(theme.trimHex);
+      if (floorGoldBorderMatRef) floorGoldBorderMatRef.color.setHex(theme.doorGlowHex);
+
+      // Highlight active portal door & floor mat
+      portalEntries.forEach((entry) => {
+        const isActive = entry.portal.catKey === catKey;
+        entry.frame.material.color.setHex(isActive ? 0xFFF2CC : 0xD4AF62);
+        entry.mat.material.color.setHex(isActive ? theme.doorGlowHex : entry.portal.color);
+        entry.mat.scale.setScalar(isActive ? 1.06 : 1.0);
+      });
+
+      if (avatarBadgeMesh) {
+        if (avatarBadgeMesh.material.map) avatarBadgeMesh.material.map.dispose();
+        avatarBadgeMesh.material.map = createBannerTexture(theme.name, itemsCount + " منتجات مميزة");
+        avatarBadgeMesh.material.needsUpdate = true;
+      }
+
+      interactiveMeshes = [];
+      if (avatarGroup) {
+        avatarGroup.children.forEach((ch) => {
+          if (ch.userData && ch.userData.action === "speak") interactiveMeshes.push(ch);
+        });
+      }
+      if (window._portalDoorMeshes) {
+        window._portalDoorMeshes.forEach((dm) => interactiveMeshes.push(dm));
+      }
+      if (sceneGoldMatRef) rebuildCategoryPosters(sceneGoldMatRef);
+
+      if (options.repositionCamera !== false) {
+        placeCameraAtCategorySpawn(catKey);
+      }
+
+      if (speakGreeting) {
+        triggerVoiceWelcome(theme.greeting);
+      }
+
+      if (openModal && portalData) {
+        activeRoom = portalData;
+        document.getElementById("rm-title").textContent = portalData.title;
+        document.getElementById("rm-desc").textContent = portalData.desc;
+        document.getElementById("rm-items").innerHTML = portalData.items
+          .map((it) => `<div class="bg-white border border-[#D4AF62]/40 rounded-xl px-3 py-2 font-bold">${it}</div>`)
+          .join("");
+        const modal = document.getElementById("room-modal");
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+    }
+
+    function init3D() {
+      const container = document.getElementById("canvas-container");
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xE8DEC8);
+      scene.fog = new THREE.Fog(0xE8DEC8, 20, 42);
+
+      camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 60);
+      camera.position.set(0, 1.85, 2.35);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "low-power" });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.7));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      container.appendChild(renderer.domElement);
+
+      raycaster = new THREE.Raycaster();
+      pointer = new THREE.Vector2();
+
+      ambientLightRef = new THREE.AmbientLight(0xFFF7E4, 1.18);
+      scene.add(ambientLightRef);
+      const dirLight = new THREE.DirectionalLight(0xFFF0CE, 0.72);
+      dirLight.position.set(5, 11, 6);
+      scene.add(dirLight);
+      const fillLight = new THREE.DirectionalLight(0xF5DCE3, 0.35);
+      fillLight.position.set(-6, 6, -4);
+      scene.add(fillLight);
+
+      // Marble floor + perimeter inlay
+      floorMatRef = new THREE.MeshStandardMaterial({ map: createMarbleFloorTexture("all"), roughness: 0.22, metalness: 0.08 });
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), floorMatRef);
+      floor.rotation.x = -Math.PI / 2;
+      scene.add(floor);
+
+      floorBorderMatRef = new THREE.MeshStandardMaterial({ color: 0x1D4A38, roughness: 0.3, metalness: 0.25 });
+      floorGoldBorderMatRef = new THREE.MeshStandardMaterial({ color: 0xD4AF62, roughness: 0.25, metalness: 0.65 });
+      const borderBack = new THREE.Mesh(new THREE.BoxGeometry(19.2, 0.03, 0.35), floorBorderMatRef);
+      borderBack.position.set(0, 0.015, -7.25);
+      scene.add(borderBack);
+      const borderBackGold = new THREE.Mesh(new THREE.BoxGeometry(19.2, 0.035, 0.08), floorGoldBorderMatRef);
+      borderBackGold.position.set(0, 0.02, -7.05);
+      scene.add(borderBackGold);
+
+      // Coffered luminous ceiling
+      ceilingMatRef = new THREE.MeshBasicMaterial({ map: createCeilingTexture("all") });
+      const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), ceilingMatRef);
+      ceiling.rotation.x = Math.PI / 2;
+      ceiling.position.y = 7.0;
+      scene.add(ceiling);
+
+      wallMatRef = new THREE.MeshStandardMaterial({ map: createWainscotingWallTexture("all"), roughness: 0.62 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xD4AF62, roughness: 0.25, metalness: 0.62 });
+      sceneGoldMatRef = goldMat;
+      skirtMatRef = new THREE.MeshStandardMaterial({ color: 0x14382A, roughness: 0.35, metalness: 0.2 });
+      corniceMatRef = new THREE.MeshStandardMaterial({ color: 0x14382A, roughness: 0.35, metalness: 0.2 });
+      const bronzeShadowMat = new THREE.MeshStandardMaterial({ color: 0x5A3B1E, roughness: 0.5, metalness: 0.35 });
+      accentMatRef = new THREE.MeshStandardMaterial({ color: 0xC47A38, roughness: 0.4, metalness: 0.3 });
+      const coveLightMat = new THREE.MeshBasicMaterial({ color: 0xFFF3D1 });
+
+      // Walls
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(20, 7, 0.4), wallMatRef);
+      backWall.position.set(0, 3.5, -7.5);
+      scene.add(backWall);
+
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 7, 16), wallMatRef);
+      leftWall.position.set(-9.5, 3.5, 0);
+      scene.add(leftWall);
+
+      const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 7, 16), wallMatRef);
+      rightWall.position.set(9.5, 3.5, 0);
+      scene.add(rightWall);
+
+      // 3-layer baseboard, stepped crown molding with cove light, and pilasters
+      const bSkirt = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.36, 0.54), skirtMatRef);
+      bSkirt.position.set(0, 0.18, -7.45);
+      scene.add(bSkirt);
+      const bShadow = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.06, 0.58), bronzeShadowMat);
+      bShadow.position.set(0, 0.37, -7.45);
+      scene.add(bShadow);
+      const bGold = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.08, 0.62), goldMat);
+      bGold.position.set(0, 0.43, -7.45);
+      scene.add(bGold);
+
+      [-9.45, 9.45].forEach((wx) => {
+        const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.36, 15.8), skirtMatRef);
+        skirt.position.set(wx, 0.18, 0);
+        scene.add(skirt);
+        const shadow = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.06, 15.8), bronzeShadowMat);
+        shadow.position.set(wx, 0.37, 0);
+        scene.add(shadow);
+        const bead = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 15.8), goldMat);
+        bead.position.set(wx, 0.43, 0);
+        scene.add(bead);
+
+        const cornice = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.28, 15.8), corniceMatRef);
+        cornice.position.set(wx, 6.84, 0);
+        scene.add(cornice);
+        const corniceGold = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.09, 15.8), goldMat);
+        corniceGold.position.set(wx, 6.66, 0);
+        scene.add(corniceGold);
+        const cove = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 15.2), coveLightMat);
+        cove.position.set(wx > 0 ? wx - 0.34 : wx + 0.34, 6.76, 0);
+        scene.add(cove);
+      });
+
+      const bCornice = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.28, 0.66), corniceMatRef);
+      bCornice.position.set(0, 6.84, -7.45);
+      scene.add(bCornice);
+      const bCorniceGold = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.09, 0.72), goldMat);
+      bCorniceGold.position.set(0, 6.66, -7.45);
+      scene.add(bCorniceGold);
+      const bCove = new THREE.Mesh(new THREE.BoxGeometry(19.0, 0.05, 0.14), coveLightMat);
+      bCove.position.set(0, 6.76, -7.12);
+      scene.add(bCove);
+
+      [-8.8, -2.2, 2.2, 8.8].forEach((px) => {
+        const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.34, 6.45, 0.32), accentMatRef);
+        pilaster.position.set(px, 3.45, -7.28);
+        scene.add(pilaster);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.42), goldMat);
+        cap.position.set(px, 6.52, -7.28);
+        scene.add(cap);
+      });
+
+      const mainBannerTex = createBannerTexture(
+        "محلات الحوجري للبان الذكر الحوجري",
+        "سلطنة عمان • أصالة وجودة خليجية"
+      );
+      const mainBanner = new THREE.Mesh(
+        new THREE.PlaneGeometry(5.6, 1.35),
+        new THREE.MeshBasicMaterial({ map: mainBannerTex })
+      );
+      mainBanner.position.set(0, 5.25, -7.23);
+      scene.add(mainBanner);
+
+      // Left Wall 3D Portal Doors + Floor Threshold Mats
+      window._portalDoorMeshes = [];
+      portalEntries = [];
+      ROOM_PORTALS.forEach((portal) => {
+        const frameMat = new THREE.MeshStandardMaterial({ color: 0xD4AF62, roughness: 0.25, metalness: 0.62 });
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(2.55, 3.85, 0.16), frameMat);
+        frame.position.set(portal.pos[0] - 0.04, portal.pos[1], portal.pos[2]);
+        frame.rotation.y = portal.rotY;
+        scene.add(frame);
+
+        const door = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.25, 3.55),
+          new THREE.MeshBasicMaterial({ map: createDoorTexture(portal.doorLabel, portal.color) })
+        );
+        door.position.set(portal.pos[0] + 0.05, portal.pos[1], portal.pos[2]);
+        door.rotation.y = portal.rotY;
+        door.userData = { action: "room", portal };
+        scene.add(door);
+        window._portalDoorMeshes.push(door);
+
+        // 3D threshold mat in front of each door (also clickable to enter)
+        const matMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(1.45, 0.04, 2.35),
+          new THREE.MeshStandardMaterial({ color: portal.color, roughness: 0.65, metalness: 0.15 })
+        );
+        matMesh.position.set(portal.pos[0] + 1.15, 0.02, portal.pos[2]);
+        matMesh.userData = { action: "room", portal };
+        scene.add(matMesh);
+        window._portalDoorMeshes.push(matMesh);
+
+        portalEntries.push({ portal, frame, door, mat: matMesh });
+      });
+      // Pointer drag, 360° touch look, hover cursor & click raycasting
+      const dom = renderer.domElement;
+      dom.addEventListener("pointerdown", (e) => {
+        autoTour360 = false;
+        const tourBtn = document.getElementById("look-360");
+        if (tourBtn) tourBtn.classList.remove("active");
+        isDragging = true;
+        prevPointer = { x: e.clientX, y: e.clientY };
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (!isDragging) {
+          const rect = dom.getBoundingClientRect();
+          pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(pointer, camera);
+          const hoverHits = raycaster.intersectObjects(interactiveMeshes, false);
+          dom.style.cursor = hoverHits.length ? "pointer" : "grab";
+          return;
+        }
+        dom.style.cursor = "grabbing";
+        const dx = e.clientX - prevPointer.x;
+        const dy = e.clientY - prevPointer.y;
+        prevPointer = { x: e.clientX, y: e.clientY };
+        yaw -= dx * 0.0068;
+        pitch = Math.max(-0.48, Math.min(0.45, pitch - dy * 0.0045));
+      });
+
+      window.addEventListener("pointerup", (e) => {
+        const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        isDragging = false;
+        if (dist < 7) handleSceneTap(e.clientX, e.clientY);
+      });
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    }
+
+    function handleSceneTap(clientX, clientY) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      const hits = raycaster.intersectObjects(interactiveMeshes, false);
+      if (!hits.length) return;
+
+      const data = hits[0].object.userData;
+      if (!data) return;
+
+      if (data.action === "product" && data.product) {
+        openProductModal(data.product);
+      } else if (data.action === "room" && data.portal) {
+        enterCategoryRoom(data.portal.catKey, { speakGreeting: true, openModal: true, portalData: data.portal });
+      } else if (data.action === "speak") {
+        triggerVoiceWelcome();
+      }
+    }
+
+    // =========================================================================
+    // 5. Speech, Stats & Animation Loop
+    // =========================================================================
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("opacity-0");
+      el.classList.add("opacity-100");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        el.classList.remove("opacity-100");
+        el.classList.add("opacity-0");
+      }, 2800);
+    }
+
+    function triggerVoiceWelcome(customText) {
+      const text = customText || (CATEGORY_THEMES[activeCategory] || CATEGORY_THEMES.all).greeting;
+      isSpeaking = true;
+      speechTimer = 5.5;
+      showToast("🔊 " + text.slice(0, 62) + (text.length > 62 ? "..." : ""));
+      try {
+        if ("speechSynthesis" in window) {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = "ar-SA";
+          utter.rate = 0.98;
+          utter.onend = () => { isSpeaking = false; };
+          window.speechSynthesis.speak(utter);
+        }
+      } catch (e) {}
+    }
+
+    function recordOrder(mode, amountUsd, qty) {
+      if (mode === "wholesale") {
+        stats.wholesaleCount += qty;
+        stats.totalSalesUsd += amountUsd;
+        stats.commissionUsd += amountUsd * 0.12;
+      } else {
+        stats.retailCount += qty;
+        stats.totalSalesUsd += amountUsd;
+        stats.commissionUsd += amountUsd * 0.20;
+      }
+      saveStats(stats);
+      renderAdminStats();
+    }
+
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      // Movement in camera forward/right plane
+      const speed = 4.6 * dt;
+      const forwardX = -Math.sin(yaw);
+      const forwardZ = -Math.cos(yaw);
+      const rightX = Math.cos(yaw);
+      const rightZ = -Math.sin(yaw);
+
+      let mx = 0;
+      let mz = 0;
+      if (moveState.forward) { mx += forwardX; mz += forwardZ; }
+      if (moveState.backward) { mx -= forwardX; mz -= forwardZ; }
+      if (moveState.right) { mx += rightX; mz += rightZ; }
+      if (moveState.left) { mx -= rightX; mz -= rightZ; }
+
+      if (mx !== 0 || mz !== 0) {
+        const len = Math.hypot(mx, mz);
+        camera.position.x = Math.max(-7.8, Math.min(7.8, camera.position.x + (mx / len) * speed));
+        camera.position.z = Math.max(-5.6, Math.min(6.8, camera.position.z + (mz / len) * speed));
+      }
+
+      // 360° button & auto-tour rotation
+      const lookSpeed = 1.65 * dt;
+      if (lookState.left) yaw += lookSpeed;
+      if (lookState.right) yaw -= lookSpeed;
+      if (lookState.up) pitch = Math.min(0.45, pitch + lookSpeed * 0.55);
+      if (lookState.down) pitch = Math.max(-0.48, pitch - lookSpeed * 0.55);
+      if (autoTour360) yaw -= 0.42 * dt;
+
+      const euler = new THREE.Euler(pitch, yaw, 0, "YXZ");
+      camera.quaternion.setFromEuler(euler);
+
+      // Avatar breathing, blinking, speech mouth & subtle active door pulse
+      const t = now * 0.001;
+      portalEntries.forEach((entry) => {
+        const isActive = entry.portal.catKey === activeCategory;
+        const pulse = isActive ? 1.0 + Math.sin(t * 3.2) * 0.025 : 1.0;
+        entry.door.scale.set(pulse, pulse, 1);
+      });
+      if (avatarGroup) {
+        avatarGroup.position.y = Math.sin(t * 1.8) * 0.025;
+      }
+      if (avatarHead) {
+        avatarHead.rotation.y = Math.sin(t * 0.9) * 0.12;
+      }
+      // Subtle smile curvature when speaking or welcoming
+      if (avatarMouth) {
+        avatarMouth.scale.x = isSpeaking ? 1.18 : 1.06;
+        avatarMouth.position.y = isSpeaking ? -0.082 : -0.076;
+      }
+      const blink = Math.sin(t * 1.1) > 0.985;
+      if (avatarLeftEye && avatarRightEye) {
+        const s = blink ? 0.15 : 1;
+        avatarLeftEye.scale.y = s;
+        avatarRightEye.scale.y = s;
+      }
+      if (isSpeaking) {
+        speechTimer -= dt;
+        if (speechTimer <= 0) isSpeaking = false;
+        if (avatarMouth) {
+          avatarMouth.scale.y = 0.8 + Math.abs(Math.sin(t * 14)) * 2.2;
+        }
+      } else if (avatarMouth) {
+        avatarMouth.scale.y = 1;
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 6. Modals, Retail/Wholesale Calculator, Chat & Seller Controls
+    // =========================================================================
+    function openProductModal(product) {
+      currentProduct = product;
+      orderMode = "retail";
+      orderQty = 1;
+
+      document.getElementById("pm-category").textContent = product.category;
+      document.getElementById("pm-title").textContent = product.title;
+      document.getElementById("pm-desc").textContent = product.desc;
+      document.getElementById("pm-note").value = "";
+      updateCalculatorUI();
+
+      const m = document.getElementById("product-modal");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function updateCalculatorUI() {
+      if (!currentProduct) return;
+      const retailBtn = document.getElementById("mode-retail");
+      const wholesaleBtn = document.getElementById("mode-wholesale");
+
+      if (orderMode === "retail") {
+        retailBtn.className = "py-2 rounded-xl text-xs font-extrabold bg-[#14382A] text-[#F3D79A] cursor-pointer";
+        wholesaleBtn.className = "py-2 rounded-xl text-xs font-extrabold text-[#14382A] cursor-pointer";
+        document.getElementById("pm-qty-label").textContent = "الكمية (حبة):";
+      } else {
+        wholesaleBtn.className = "py-2 rounded-xl text-xs font-extrabold bg-[#14382A] text-[#F3D79A] cursor-pointer";
+        retailBtn.className = "py-2 rounded-xl text-xs font-extrabold text-[#14382A] cursor-pointer";
+        document.getElementById("pm-qty-label").textContent = "الكمية (كرتون 12 حبة):";
+      }
+
+      const unitPrice = orderMode === "retail" ? currentProduct.retailUsd : currentProduct.wholesaleBoxUsd;
+      const total = unitPrice * orderQty;
+
+      document.getElementById("pm-qty").textContent = String(orderQty);
+      document.getElementById("pm-unit-price").textContent = "$" + unitPrice;
+      document.getElementById("pm-total-price").textContent = "$" + total;
+
+      const savingsEl = document.getElementById("pm-savings");
+      if (orderMode === "wholesale") {
+        const retailEquivalent = currentProduct.retailUsd * 12 * orderQty;
+        const diff = Math.max(0, retailEquivalent - total);
+        savingsEl.textContent = "وفر تقديري مقارنة بالتجزئة: $" + diff;
+        savingsEl.classList.remove("hidden");
+      } else {
+        savingsEl.classList.add("hidden");
+      }
+    }
+
+    function openRoomModal(portal) {
+      activeRoom = portal;
+      if (portal.catKey) enterCategoryRoom(portal.catKey, { speakGreeting: true, openModal: false });
+      document.getElementById("rm-title").textContent = portal.title;
+      document.getElementById("rm-desc").textContent = portal.desc;
+      document.getElementById("rm-items").innerHTML = portal.items
+        .map((it) => `<div class="bg-white border border-[#D4AF62]/40 rounded-xl px-3 py-2 font-bold">${it}</div>`)
+        .join("");
+      const modal = document.getElementById("room-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function openCategoryItemsModal() {
+      const theme = CATEGORY_THEMES[activeCategory] || CATEGORY_THEMES.all;
+      const items = getProductsForCategory(activeCategory);
+      document.getElementById("cim-title").textContent = "منتجات " + theme.name;
+      document.getElementById("cim-subtitle").textContent = "اختر منتجاً لفتح حاسبة التجزئة والجملة";
+      const list = document.getElementById("cim-list");
+      list.innerHTML = "";
+      items.forEach((p, idx) => {
+        const row = document.createElement("button");
+        row.className = "w-full text-right bg-white border border-[#D4AF62]/60 hover:border-[#14382A] rounded-2xl p-3 flex items-center justify-between gap-3 cursor-pointer";
+        row.innerHTML = `
+          <div>
+            <div class="font-extrabold text-[#14382A]">${p.title}</div>
+            <div class="text-[11px] text-[#4B6358]">${p.category}</div>
+          </div>
+          <div class="text-left shrink-0">
+            <div class="font-extrabold text-[#14382A]">تجزئة $${p.retailUsd}</div>
+            <div class="text-[10px] text-[#8A531E] font-bold">جملة $${p.wholesaleBoxUsd}</div>
+          </div>
+        `;
+        row.addEventListener("click", () => {
+          document.getElementById("category-items-modal").classList.add("hidden");
+          document.getElementById("category-items-modal").classList.remove("flex");
+          openProductModal(items[idx]);
+        });
+        list.appendChild(row);
+      });
+      const modal = document.getElementById("category-items-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function syncSellerModeUI() {
+      const active = adminUnlocked && sellerModeActive;
+      document.getElementById("btn-seller-add-bar").classList.toggle("hidden", !active);
+      document.getElementById("seller-actions").classList.toggle("hidden", !active);
+      document.getElementById("seller-mode-status").textContent = active
+        ? "مفعّل (يمكنك إضافة منتجات جديدة)"
+        : "مغلق (وضع الزبون نشط)";
+      document.getElementById("btn-toggle-seller").textContent = active
+        ? "إيقاف وضع البائع"
+        : "تفعيل وضع البائع";
+    }
+
+    function renderAdminStats() {
+      document.getElementById("stat-retail-count").textContent = String(stats.retailCount);
+      document.getElementById("stat-wholesale-count").textContent = String(stats.wholesaleCount);
+      document.getElementById("stat-total-sales").textContent = "$" + stats.totalSalesUsd.toFixed(0);
+      document.getElementById("stat-commission").textContent = "$" + stats.commissionUsd.toFixed(1);
+      syncSellerModeUI();
+    }
+
+    function bindMovementHold(btnId, key) {
+      const btn = document.getElementById(btnId);
+      if (!btn) return;
+      const start = (e) => { e.preventDefault(); moveState[key] = true; btn.classList.add("active"); };
+      const stop = () => { moveState[key] = false; btn.classList.remove("active"); };
+      btn.addEventListener("pointerdown", start);
+      window.addEventListener("pointerup", stop);
+      window.addEventListener("pointercancel", stop);
+    }
+
+    function bindLookHold(btnId, key) {
+      const btn = document.getElementById(btnId);
+      if (!btn) return;
+      const start = (e) => {
+        e.preventDefault();
+        autoTour360 = false;
+        const tourBtn = document.getElementById("look-360");
+        if (tourBtn) tourBtn.classList.remove("active");
+        lookState[key] = true;
+        btn.classList.add("active");
+      };
+      const stop = () => { lookState[key] = false; btn.classList.remove("active"); };
+      btn.addEventListener("pointerdown", start);
+      window.addEventListener("pointerup", stop);
+      window.addEventListener("pointercancel", stop);
+    }
+
+    function replyChat(q) {
+      const low = q.toLowerCase();
+      if (low.includes("جملة") || low.includes("سعر") || low.includes("تجزئة")) {
+        return "نوفر البيع بالتجزئة (بالحبة) وبالجملة (كراتين 12 حبة بخصم مميز). افتح «عرض منتجات الفئة» أو اضغط على أي لوحة داخل المعرض لحساب الإجمالي فوراً.";
+      }
+      if (low.includes("شحن") || low.includes("خليج") || low.includes("عمان") || low.includes("سعود")) {
+        return "نشحن من سلطنة عمان إلى السعودية، الإمارات، الكويت، قطر، والبحرين. اكتب مدينتك في طلب الواتساب لتأكيد تكلفة الشحن.";
+      }
+      return "منتجات محلات الحوجري تعتمد على اللبان الذكر الحوجري الأصلي للعناية بالبشرة، الترطيب، وتعطير المجالس. هل ترغب في تحويل استفسارك لواتساب؟";
+    }
+
+    function appendChatMsg(text, isUser) {
+      const container = document.getElementById("chat-messages");
+      if (!container) return;
+      const div = document.createElement("div");
+      div.className = isUser
+        ? "bg-[#E2C17A] text-[#14382A] font-bold rounded-xl p-2.5 mr-6"
+        : "bg-[#FAF3E0]/12 border border-[#D4AF62]/30 rounded-xl p-2.5 ml-6";
+      div.textContent = text;
+      container.appendChild(div);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function bindUI() {
+      // Category switcher pills (secondary quick-jump synced with 3D doors)
+      document.querySelectorAll(".cat-pill").forEach((pill) => {
+        pill.addEventListener("click", () => enterCategoryRoom(pill.dataset.cat, { speakGreeting: true, openModal: false }));
+      });
+
+      document.getElementById("btn-voice").addEventListener("click", () => triggerVoiceWelcome());
+      document.getElementById("btn-category-items").addEventListener("click", openCategoryItemsModal);
+      document.getElementById("cim-close").addEventListener("click", () => {
+        document.getElementById("category-items-modal").classList.add("hidden");
+        document.getElementById("category-items-modal").classList.remove("flex");
+      });
+
+      // Movement D-pad
+      bindMovementHold("move-forward", "forward");
+      bindMovementHold("move-backward", "backward");
+      bindMovementHold("move-left", "left");
+      bindMovementHold("move-right", "right");
+      document.getElementById("move-reset").addEventListener("click", () => {
+        placeCameraAtCategorySpawn(activeCategory);
+        showToast("تمت إعادة التموضع أمام المساعدة الافتراضية");
+      });
+
+      // 360° Look controls & auto tour
+      bindLookHold("look-left", "left");
+      bindLookHold("look-right", "right");
+      bindLookHold("look-up", "up");
+      bindLookHold("look-down", "down");
+      const tourBtn = document.getElementById("look-360");
+      if (tourBtn) {
+        tourBtn.addEventListener("click", () => {
+          autoTour360 = !autoTour360;
+          tourBtn.classList.toggle("active", autoTour360);
+          showToast(autoTour360 ? "جولة 360° تلقائية مفعّلة" : "تم إيقاف الجولة التلقائية");
+        });
+      }
+
+      // Chat drawer toggle, chips & send (with WhatsApp handoff)
+      const chatDrawer = document.getElementById("chat-drawer");
+      const toggleChat = (forceState) => {
+        if (!chatDrawer) return;
+        const shouldOpen = typeof forceState === "boolean" ? forceState : chatDrawer.classList.contains("hidden");
+        chatDrawer.classList.toggle("hidden", !shouldOpen);
+        chatDrawer.classList.toggle("flex", shouldOpen);
+      };
+      document.getElementById("btn-chat").addEventListener("click", () => toggleChat());
+      document.getElementById("chat-close").addEventListener("click", () => toggleChat(false));
+
+      const submitChatQuestion = (text) => {
+        const clean = (text || "").trim();
+        if (!clean) return;
+        appendChatMsg(clean, true);
+        const answer = replyChat(clean);
+        appendChatMsg(answer, false);
+        triggerVoiceWelcome(answer);
+      };
+      document.getElementById("chat-send").addEventListener("click", () => {
+        const inp = document.getElementById("chat-input");
+        submitChatQuestion(inp.value);
+        inp.value = "";
+      });
+      document.getElementById("chat-input").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          const inp = document.getElementById("chat-input");
+          submitChatQuestion(inp.value);
+          inp.value = "";
+        }
+      });
+      document.querySelectorAll(".chat-chip").forEach((chip) => {
+        chip.addEventListener("click", () => submitChatQuestion(chip.dataset.q || chip.textContent));
+      });
+
+      // Product Retail / Wholesale Calculator Modal bindings
+      const productModal = document.getElementById("product-modal");
+      const closeProductModal = () => {
+        productModal.classList.add("hidden");
+        productModal.classList.remove("flex");
+      };
+      document.getElementById("pm-close").addEventListener("click", closeProductModal);
+      productModal.addEventListener("click", (e) => { if (e.target === productModal) closeProductModal(); });
+      document.getElementById("mode-retail").addEventListener("click", () => {
+        orderMode = "retail";
+        orderQty = 1;
+        updateCalculatorUI();
+      });
+      document.getElementById("mode-wholesale").addEventListener("click", () => {
+        orderMode = "wholesale";
+        orderQty = 1;
+        updateCalculatorUI();
+      });
+      document.getElementById("qty-minus").addEventListener("click", () => {
+        orderQty = Math.max(1, orderQty - 1);
+        updateCalculatorUI();
+      });
+      document.getElementById("qty-plus").addEventListener("click", () => {
+        orderQty = Math.min(99, orderQty + 1);
+        updateCalculatorUI();
+      });
+      document.getElementById("pm-order-wa").addEventListener("click", () => {
+        if (!currentProduct) return;
+        const modeLabel = orderMode === "wholesale" ? "جملة (كرتون 12 حبة)" : "تجزئة (بالحبة)";
+        const unitPrice = orderMode === "wholesale" ? currentProduct.wholesaleBoxUsd : currentProduct.retailUsd;
+        const total = unitPrice * orderQty;
+        const note = document.getElementById("pm-note").value.trim();
+        recordOrder(orderMode, total, orderQty);
+        const msg = [
+          "مرحباً محلات الحوجري للبان الذكر - سلطنة عمان",
+          "كود المرجع: OMAR-3D",
+          "المنتج: " + currentProduct.title,
+          "النوع: " + modeLabel,
+          "الكمية: " + orderQty,
+          "الإجمالي التقديري: $" + total,
+          note ? "المدينة/ملاحظة: " + note : ""
+        ].filter(Boolean).join("\n");
+        sendToWhatsApp(msg);
+        showToast("تم فتح واتساب وإرسال تفاصيل الطلب");
+      });
+
+      // Contracting / Partnership Portals Modal bindings
+      const contractModal = document.getElementById("contract-modal");
+      const closeContractModal = () => {
+        contractModal.classList.add("hidden");
+        contractModal.classList.remove("flex");
+      };
+      document.getElementById("btn-contract").addEventListener("click", () => {
+        contractModal.classList.remove("hidden");
+        contractModal.classList.add("flex");
+      });
+      document.getElementById("cm-close").addEventListener("click", closeContractModal);
+      contractModal.addEventListener("click", (e) => { if (e.target === contractModal) closeContractModal(); });
+
+      document.querySelectorAll(".gate-option").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".gate-option").forEach((b) => {
+            b.className = "gate-option text-right p-3 rounded-2xl border border-[#D4AF62]/60 bg-white/80 cursor-pointer";
+          });
+          btn.className = "gate-option text-right p-3 rounded-2xl border-2 border-[#14382A] bg-white cursor-pointer";
+          selectedGate = btn.dataset.gate || "بوابة تعاقد";
+        });
+      });
+      document.getElementById("cm-submit").addEventListener("click", () => {
+        const name = document.getElementById("cm-name").value.trim();
+        const country = document.getElementById("cm-country").value.trim();
+        const notes = document.getElementById("cm-notes").value.trim();
+        if (!name) {
+          showToast("يرجى إدخال الاسم الكامل أو اسم الشركة");
+          return;
+        }
+        const msg = [
+          "طلب تعاقد وشراكة - محلات الحوجري للبان الذكر",
+          "كود المرجع: OMAR-3D",
+          "البوابة المختارة: " + selectedGate,
+          "الاسم/الشركة: " + name,
+          country ? "الدولة/المدينة: " + country : "",
+          notes ? "التفاصيل: " + notes : ""
+        ].filter(Boolean).join("\n");
+        sendToWhatsApp(msg);
+        closeContractModal();
+        showToast("تم تجهيز طلب التعاقد عبر واتساب");
+      });
+
+      // Sub-Room Info Modal bindings
+      const roomModal = document.getElementById("room-modal");
+      const closeRoomModal = () => {
+        roomModal.classList.add("hidden");
+        roomModal.classList.remove("flex");
+      };
+      document.getElementById("rm-close").addEventListener("click", closeRoomModal);
+      roomModal.addEventListener("click", (e) => { if (e.target === roomModal) closeRoomModal(); });
+      document.getElementById("rm-browse").addEventListener("click", () => {
+        closeRoomModal();
+        openCategoryItemsModal();
+      });
+      document.getElementById("rm-whatsapp").addEventListener("click", () => {
+        const title = activeRoom ? activeRoom.title : "معرض محلات الحوجري";
+        sendToWhatsApp("مرحباً محلات الحوجري، أود الاستفسار عن منتجات " + title + " (كود: OMAR-3D)");
+      });
+
+      // Admin PIN modal open/close/unlock bindings
+      const adminModal = document.getElementById("admin-modal");
+      const closeAdminModal = () => {
+        adminModal.classList.add("hidden");
+        adminModal.classList.remove("flex");
+      };
+      document.getElementById("btn-admin").addEventListener("click", () => {
+        adminModal.classList.remove("hidden");
+        adminModal.classList.add("flex");
+      });
+      document.getElementById("admin-close").addEventListener("click", closeAdminModal);
+      adminModal.addEventListener("click", (e) => { if (e.target === adminModal) closeAdminModal(); });
+
+      document.getElementById("admin-unlock").addEventListener("click", () => {
+        const pin = document.getElementById("admin-pin-input").value.trim();
+        if (pin === ADMIN_PIN) {
+          adminUnlocked = true;
+          document.getElementById("admin-lock").classList.add("hidden");
+          document.getElementById("admin-stats").classList.remove("hidden");
+          renderAdminStats();
+          showToast("تم فتح لوحة المسوق بنجاح");
+        } else {
+          showToast("رمز PIN غير صحيح (الافتراضي: 1234)");
+        }
+      });
+
+      document.getElementById("btn-toggle-seller").addEventListener("click", () => {
+        if (!adminUnlocked) return;
+        sellerModeActive = !sellerModeActive;
+        syncSellerModeUI();
+        showToast(sellerModeActive ? "تم تفعيل وضع البائع" : "تم إيقاف وضع البائع");
+      });
+
+      const openAddProduct = () => {
+        if (!adminUnlocked || !sellerModeActive) return;
+        if (activeCategory !== "all") {
+          document.getElementById("ap-category").value = activeCategory;
+        }
+        const m = document.getElementById("add-product-modal");
+        m.classList.remove("hidden");
+        m.classList.add("flex");
+      };
+      document.getElementById("btn-open-add-product").addEventListener("click", openAddProduct);
+      document.getElementById("btn-seller-add-bar").addEventListener("click", openAddProduct);
+      document.getElementById("ap-close").addEventListener("click", () => {
+        document.getElementById("add-product-modal").classList.add("hidden");
+        document.getElementById("add-product-modal").classList.remove("flex");
+      });
+      document.getElementById("ap-save").addEventListener("click", () => {
+        if (!adminUnlocked || !sellerModeActive) return;
+        const name = document.getElementById("ap-name").value.trim();
+        const catKey = document.getElementById("ap-category").value;
+        const retail = Math.max(1, Number(document.getElementById("ap-retail").value) || 15);
+        const wholesale = Math.max(1, Number(document.getElementById("ap-wholesale").value) || 140);
+        const desc = document.getElementById("ap-desc").value.trim() || "منتج أصلي من محلات الحوجري للبان الذكر - سلطنة عمان.";
+        if (!name) {
+          showToast("يرجى إدخال اسم المنتج");
+          return;
+        }
+        const catNames = {
+          incense: "البخور والعطور",
+          skincare: "العناية بالبشرة",
+          videos: "الفيديو والشرح"
+        };
+        const grads = {
+          incense: ["#5D2B10", "#C47A38"],
+          skincare: ["#6E2E3E", "#E8B8C2"],
+          videos: ["#1A4231", "#C8A45D"]
+        };
+        const newProd = {
+          id: "custom-" + Date.now(),
+          categoryKey: catKey,
+          category: catNames[catKey] || "منتجات الحوجري",
+          title: name,
+          shortLabel: name,
+          desc,
+          retailUsd: retail,
+          wholesaleBoxUsd: wholesale,
+          accent: "#D4AF62",
+          bgGrad: grads[catKey] || ["#14382A", "#C8A45D"]
+        };
+        const customList = loadCustomProducts();
+        customList.push(newProd);
+        saveCustomProducts(customList);
+        document.getElementById("ap-name").value = "";
+        document.getElementById("ap-desc").value = "";
+        document.getElementById("add-product-modal").classList.add("hidden");
+        document.getElementById("add-product-modal").classList.remove("flex");
+        enterCategoryRoom(catKey, { speakGreeting: false, openModal: false });
+        showToast("تمت إضافة المنتج وحفظه في المعرض");
+      });
+
+      const lockSeller = () => {
+        sellerModeActive = false;
+        adminUnlocked = false;
+        document.getElementById("admin-pin-input").value = "";
+        document.getElementById("admin-stats").classList.add("hidden");
+        document.getElementById("admin-lock").classList.remove("hidden");
+        syncSellerModeUI();
+        showToast("تمت العودة لوضع الزبون وقفل اللوحة");
+      };
+      document.getElementById("btn-return-buyer").addEventListener("click", lockSeller);
+      document.getElementById("admin-lock-btn").addEventListener("click", lockSeller);
+      document.getElementById("admin-demo-add").addEventListener("click", () => {
+        recordOrder("retail", 18, 1);
+        showToast("تم تسجيل طلب تجريبي");
+      });
+    }
+
+    window.addEventListener("load", () => {
+      init3D();
+      bindUI();
+      enterCategoryRoom("all", { speakGreeting: false, openModal: false, repositionCamera: true });
+      renderAdminStats();
+      requestAnimationFrame(animate);
+      // Trigger polite initial greeting & eye/mouth animation shortly after load
+      setTimeout(() => {
+        if (!hasWelcomedOnLoad) {
+          hasWelcomedOnLoad = true;
+          triggerVoiceWelcome(CATEGORY_THEMES.all.greeting);
+        }
+      }, 650);
+    });
+  </script>
+</body>
+</html>
