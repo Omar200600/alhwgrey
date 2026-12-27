@@ -507,6 +507,33 @@
     let activeCategory = "all";
     let adminUnlocked = false;
 
+    // Camera, movement, interaction, speech & sprite-sheet state
+    let yaw = 0;
+    let pitch = 0.04;
+    const moveState = { forward: false, backward: false, left: false, right: false };
+    const lookState = { left: false, right: false, up: false, down: false };
+    let autoTour360 = false;
+    let isDragging = false;
+    let prevPointer = { x: 0, y: 0 };
+    let pointerDownPos = { x: 0, y: 0 };
+
+    let isSpeaking = false;
+    let speechTimer = 0;
+    let hasWelcomedOnLoad = false;
+
+    let spriteSheetReady = false;
+    let spriteSheetFailed = false;
+    let spriteCols = 3;
+    let spriteRows = 2;
+    let currentFrameIndex = 0;
+    let frameTimer = 0;
+
+    let currentProduct = null;
+    let orderMode = "retail";
+    let orderQty = 1;
+    let selectedGate = "بوابة محل / متجر تجزئة";
+    let activeRoom = null;
+
     // =========================================================================
     // 2. Category Themes, Products & Portal Doors
     // =========================================================================
@@ -1003,35 +1030,61 @@
     let avatarSpriteCtx = null;
     let avatarSpriteTex = null;
     let spriteSheetImg = null;
-    let spriteSheetReady = false;
-    let spriteSheetFailed = false;
-    let spriteCols = 3;
-    let spriteRows = 2;
-    let currentFrameIndex = 0;
-    let frameTimer = 0;
-    let isSpeaking = false;
-    let speechTimer = 0;
-    let activeRoom = null;
-    let yaw = 0;
-    let pitch = 0.04;
-    let isDragging = false;
-    let prevPointer = { x: 0, y: 0 };
-    let pointerDownPos = { x: 0, y: 0 };
-    let autoTour360 = false;
-    let hasWelcomedOnLoad = false;
-    let currentProduct = null;
-    let orderMode = "retail";
-    let orderQty = 1;
-    let selectedGate = "بوابة محل / متجر تجزئة";
-    const moveState = { forward: false, backward: false, left: false, right: false };
-    const lookState = { left: false, right: false, up: false, down: false };
-    const SPRITE_SHEET_URL =
-      "https://raw.githubusercontent.com/Omar200600/alhwgrey/refs/heads/main/Gemini_Generated_Image_efc4e5fdbf076d95%20(1).png";
-    const SPRITE_SHEET_FALLBACK_URL =
-      "https://raw.githubusercontent.com/Omar200600/alhwgrey/refs/heads/main/Gemini_Generated_Image_efc4e5fdbf076d95%20%281%29.png";
+    let spriteFallbackImgEl = null;
+    let spriteLoadAttempted = false;
+    const SPRITE_SHEET_OWNER = "Omar200600";
+    const SPRITE_SHEET_REPO = "alhwgrey";
+    const SPRITE_SHEET_BRANCH = "refs/heads/main";
+    const SPRITE_SHEET_FILE = "avatar-sheet.png";
+    const SPRITE_SHEET_URL = [
+      "https://raw.githubusercontent.com",
+      SPRITE_SHEET_OWNER,
+      SPRITE_SHEET_REPO,
+      SPRITE_SHEET_BRANCH,
+      encodeURIComponent(SPRITE_SHEET_FILE)
+    ].join("/");
+    const SPRITE_SHEET_FALLBACK_URL = [
+      "https://raw.githubusercontent.com",
+      SPRITE_SHEET_OWNER,
+      SPRITE_SHEET_REPO,
+      "main",
+      encodeURIComponent(SPRITE_SHEET_FILE)
+    ].join("/");
+
+    function createAvatarStatusTexture(line1, line2) {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 128;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "rgba(20, 56, 42, 0.92)";
+      ctx.fillRect(0, 0, 512, 128);
+      ctx.strokeStyle = "#E2C17A";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(8, 8, 496, 112);
+      ctx.fillStyle = "#F7E3AE";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "800 28px Cairo, sans-serif";
+      ctx.fillText(line1, 256, 46);
+      ctx.fillStyle = "#FAF3E0";
+      ctx.font = "700 22px Cairo, sans-serif";
+      ctx.fillText(line2, 256, 88);
+      return new THREE.CanvasTexture(c);
+    }
+
+    let avatarStatusMesh = null;
+
+    function updateAvatarStatusBadge(line1, line2) {
+      if (!avatarStatusMesh) return;
+      if (avatarStatusMesh.material.map) avatarStatusMesh.material.map.dispose();
+      avatarStatusMesh.material.map = createAvatarStatusTexture(line1, line2);
+      avatarStatusMesh.material.needsUpdate = true;
+    }
 
     function initAvatarSpriteSheet() {
       if (!avatarGroup || avatarSpriteMesh) return;
+      if (spriteLoadAttempted) return;
+      spriteLoadAttempted = true;
 
       avatarSpriteCanvas = document.createElement("canvas");
       avatarSpriteCanvas.width = 512;
@@ -1046,65 +1099,111 @@
       const spriteMat = new THREE.MeshBasicMaterial({
         map: avatarSpriteTex,
         transparent: true,
-        alphaTest: 0.08,
+        alphaTest: 0.06,
         side: THREE.DoubleSide
       });
-      avatarSpriteMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 2.2), spriteMat);
-      avatarSpriteMesh.position.set(0, 1.35, 0.42);
+      avatarSpriteMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.38), spriteMat);
+      avatarSpriteMesh.position.set(0, 1.38, 0.58);
       avatarSpriteMesh.visible = false;
       avatarSpriteMesh.userData = { action: "speak" };
       avatarGroup.add(avatarSpriteMesh);
       interactiveMeshes.push(avatarSpriteMesh);
 
-      // Keep 3D fallback visible until the sprite sheet finishes loading cleanly
+      // Step 1: Always show the 3D symbolic avatar first
       setAvatar3DFallbackVisible(true);
+      updateAvatarStatusBadge("أفاتار رمزي 3D نشط", "جاري تحميل شيت الـ 6 صور...");
 
-      const tryLoad = (url, isRetry) => {
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.onload = () => {
-          if (!img.width || !img.height) {
-            spriteSheetFailed = true;
-            setAvatar3DFallbackVisible(true);
-            return;
-          }
-          spriteSheetImg = img;
-          if (img.height > img.width * 1.1) {
-            spriteCols = 2;
-            spriteRows = 3;
-          } else {
-            spriteCols = 3;
-            spriteRows = 2;
-          }
-          spriteSheetReady = true;
-          spriteSheetFailed = false;
-          drawAvatarSpriteFrame(0);
-          setAvatar3DFallbackVisible(false);
-        };
-        img.onerror = () => {
-          if (!isRetry) {
-            tryLoad(SPRITE_SHEET_FALLBACK_URL, true);
-            return;
-          }
+      const finishWithImage = (img, modeLabel) => {
+        if (!img || !img.width || !img.height) {
           spriteSheetFailed = true;
           spriteSheetReady = false;
           setAvatar3DFallbackVisible(true);
-        };
-        img.src = url;
+          updateAvatarStatusBadge("أفاتار رمزي 3D نشط", "تعذر قراءة أبعاد الصورة");
+          return;
+        }
+        spriteSheetImg = img;
+        if (img.height > img.width * 1.1) {
+          spriteCols = 2;
+          spriteRows = 3;
+        } else {
+          spriteCols = 3;
+          spriteRows = 2;
+        }
+        spriteSheetReady = true;
+        spriteSheetFailed = false;
+        drawAvatarSpriteFrame(0);
+        // Step 2: Transition cleanly to the 6-frame girl avatar while keeping pedestal/stand
+        setAvatar3DFallbackVisible(false);
+        updateAvatarStatusBadge("أفاتار الفتاة المتحرك (6 لقطات)", modeLabel);
       };
 
-      tryLoad(SPRITE_SHEET_URL, false);
+      const tryLoad = (url, useCors, nextStep) => {
+        try {
+          const img = new Image();
+          if (useCors) img.crossOrigin = "anonymous";
+          const timeoutId = setTimeout(() => {
+            img.src = "";
+            nextStep();
+          }, 9000);
+
+          img.onload = () => {
+            clearTimeout(timeoutId);
+            // If CORS failed to allow canvas pixel read, keep DOM fallback image instead of blank canvas
+            if (useCors) {
+              try {
+                const testCanvas = document.createElement("canvas");
+                testCanvas.width = 4;
+                testCanvas.height = 4;
+                const tctx = testCanvas.getContext("2d");
+                tctx.drawImage(img, 0, 0, 4, 4);
+                tctx.getImageData(0, 0, 1, 1);
+                finishWithImage(img, "قص تلقائي حسب الكلام");
+              } catch (corsErr) {
+                nextStep();
+              }
+            } else {
+              spriteFallbackImgEl = img;
+              spriteSheetImg = img;
+              spriteCols = 3;
+              spriteRows = 2;
+              spriteSheetReady = true;
+              spriteSheetFailed = false;
+              setAvatar3DFallbackVisible(true);
+              updateAvatarStatusBadge("أفاتار رمزي + صورة الفتاة", "وضع متوافق بدون CORS");
+            }
+          };
+          img.onerror = () => {
+            clearTimeout(timeoutId);
+            nextStep();
+          };
+          img.src = url + (url.indexOf("?") === -1 ? "?v=" : "&v=") + Date.now();
+        } catch (e) {
+          nextStep();
+        }
+      };
+
+      // Chain: 1) raw refs/heads/main (CORS) -> 2) raw main (CORS) -> 3) raw refs/heads/main (no-CORS) -> 4) keep 3D fallback
+      tryLoad(SPRITE_SHEET_URL, true, () => {
+        tryLoad(SPRITE_SHEET_FALLBACK_URL, true, () => {
+          tryLoad(SPRITE_SHEET_URL, false, () => {
+            spriteSheetFailed = true;
+            spriteSheetReady = false;
+            setAvatar3DFallbackVisible(true);
+            updateAvatarStatusBadge("أفاتار رمزي 3D نشط", "تأكد من صلاحية رابط GitHub");
+          });
+        });
+      });
     }
 
-    function setAvatar3DFallbackVisible(visible) {
+    function setAvatar3DFallbackVisible(showSymbolicBody) {
       if (!avatarGroup) return;
       avatarGroup.children.forEach((child) => {
         if (child === avatarSpriteMesh) {
-          child.visible = !visible && spriteSheetReady;
+          child.visible = spriteSheetReady && !spriteSheetFailed && Boolean(spriteSheetImg) && Boolean(avatarSpriteCtx);
           return;
         }
         if (child.userData && child.userData.isFallbackAvatar) {
-          child.visible = visible;
+          child.visible = showSymbolicBody || !spriteSheetReady || spriteSheetFailed;
         }
       });
     }
@@ -1231,6 +1330,14 @@
       );
       avatarBadgeMesh.position.set(0, 2.38, 0);
       avatarGroup.add(avatarBadgeMesh);
+
+      // Live status indicator showing 3D symbolic avatar first, then 6-frame sheet
+      avatarStatusMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.4, 0.56),
+        new THREE.MeshBasicMaterial({ map: createAvatarStatusTexture("أفاتار رمزي 3D نشط", "جاري التهيئة...") })
+      );
+      avatarStatusMesh.position.set(0, 0.34, 0.45);
+      avatarGroup.add(avatarStatusMesh);
 
       interactiveMeshes.push(robe, hijab);
       scene.add(avatarGroup);
