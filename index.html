@@ -1099,11 +1099,12 @@
       const spriteMat = new THREE.MeshBasicMaterial({
         map: avatarSpriteTex,
         transparent: true,
-        alphaTest: 0.06,
+        opacity: 0.99,
+        alphaTest: 0.04,
         side: THREE.DoubleSide
       });
-      avatarSpriteMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.38), spriteMat);
-      avatarSpriteMesh.position.set(0, 1.38, 0.58);
+      avatarSpriteMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.5), spriteMat);
+      avatarSpriteMesh.position.set(0, 1.55, 0.72);
       avatarSpriteMesh.visible = false;
       avatarSpriteMesh.userData = { action: "speak" };
       avatarGroup.add(avatarSpriteMesh);
@@ -1122,18 +1123,21 @@
           return;
         }
         spriteSheetImg = img;
-        if (img.height > img.width * 1.1) {
-          spriteCols = 2;
-          spriteRows = 3;
-        } else {
-          spriteCols = 3;
-          spriteRows = 2;
-        }
+        spriteFallbackImgEl = null;
+        // Fixed 3x2 grid (6 distinct frames) to prevent accidental 2x3 swaps & double-frame crops
+        spriteCols = 3;
+        spriteRows = 2;
         spriteSheetReady = true;
         spriteSheetFailed = false;
+        currentFrameIndex = 0;
         drawAvatarSpriteFrame(0);
-        // Step 2: Transition cleanly to the 6-frame girl avatar while keeping pedestal/stand
+        // Immediate render so the first frame appears without waiting for the next tick
+        if (renderer && scene && camera) {
+          renderer.render(scene, camera);
+        }
+        // Transition cleanly to the 6-frame girl avatar while keeping pedestal/stand
         setAvatar3DFallbackVisible(false);
+        if (avatarSpriteMesh) avatarSpriteMesh.visible = true;
         updateAvatarStatusBadge("أفاتار الفتاة المتحرك (6 لقطات)", modeLabel);
       };
 
@@ -1142,34 +1146,43 @@
           const img = new Image();
           if (useCors) img.crossOrigin = "anonymous";
           const timeoutId = setTimeout(() => {
-            img.src = "";
+            img.onload = null;
+            img.onerror = null;
             nextStep();
-          }, 9000);
+          }, 12000);
 
           img.onload = () => {
             clearTimeout(timeoutId);
-            // If CORS failed to allow canvas pixel read, keep DOM fallback image instead of blank canvas
             if (useCors) {
-              try {
-                const testCanvas = document.createElement("canvas");
-                testCanvas.width = 4;
-                testCanvas.height = 4;
-                const tctx = testCanvas.getContext("2d");
-                tctx.drawImage(img, 0, 0, 4, 4);
-                tctx.getImageData(0, 0, 1, 1);
-                finishWithImage(img, "قص تلقائي حسب الكلام");
-              } catch (corsErr) {
-                nextStep();
-              }
+              finishWithImage(img, "قص تلقائي حسب الكلام");
             } else {
+              // Fallback without CORS: draw clean framed card with loaded image info
               spriteFallbackImgEl = img;
               spriteSheetImg = img;
               spriteCols = 3;
               spriteRows = 2;
               spriteSheetReady = true;
               spriteSheetFailed = false;
+              if (avatarSpriteCtx && avatarSpriteTex) {
+                avatarSpriteCtx.clearRect(0, 0, avatarSpriteCanvas.width, avatarSpriteCanvas.height);
+                avatarSpriteCtx.fillStyle = "#14382A";
+                avatarSpriteCtx.fillRect(0, 0, 512, 640);
+                avatarSpriteCtx.strokeStyle = "#E2C17A";
+                avatarSpriteCtx.lineWidth = 14;
+                avatarSpriteCtx.strokeRect(18, 18, 476, 604);
+                avatarSpriteCtx.fillStyle = "#F7E3AE";
+                avatarSpriteCtx.textAlign = "center";
+                avatarSpriteCtx.font = "900 38px Cairo, sans-serif";
+                avatarSpriteCtx.fillText("محلات الحوجري", 256, 240);
+                avatarSpriteCtx.fillStyle = "#FAF3E0";
+                avatarSpriteCtx.font = "700 28px Cairo, sans-serif";
+                avatarSpriteCtx.fillText("المساعدة الافتراضية", 256, 310);
+                avatarSpriteCtx.fillText("اضغط للتحديث", 256, 370);
+                avatarSpriteTex.needsUpdate = true;
+              }
               setAvatar3DFallbackVisible(true);
-              updateAvatarStatusBadge("أفاتار رمزي + صورة الفتاة", "وضع متوافق بدون CORS");
+              if (avatarSpriteMesh) avatarSpriteMesh.visible = true;
+              updateAvatarStatusBadge("أفاتار رمزي + بطاقة الترحيب", "وضع متوافق بدون CORS");
             }
           };
           img.onerror = () => {
@@ -1195,152 +1208,11 @@
       });
     }
 
-    function setAvatar3DFallbackVisible(showSymbolicBody) {
-      if (!avatarGroup) return;
-      avatarGroup.children.forEach((child) => {
-        if (child === avatarSpriteMesh) {
-          child.visible = spriteSheetReady && !spriteSheetFailed && Boolean(spriteSheetImg) && Boolean(avatarSpriteCtx);
-          return;
-        }
-        if (child.userData && child.userData.isFallbackAvatar) {
-          child.visible = showSymbolicBody || !spriteSheetReady || spriteSheetFailed;
-        }
-      });
-    }
-
-    function pickFrameForSpeech(t, speaking) {
-      // 6 frames (0..5): 0 idle/smile, 1 blink/soft, 2 speak A, 3 speak O, 4 nod/welcome, 5 attentive
-      if (!speaking) {
-        const idleCycle = Math.floor(t * 0.65) % 6;
-        if (idleCycle === 3) return 1;
-        if (idleCycle === 5) return 5;
-        return 0;
-      }
-      const talkSeq = [2, 3, 4, 2, 5, 3];
-      const idx = Math.floor(t * 4.8) % talkSeq.length;
-      return talkSeq[idx];
-    }
-
-    function drawAvatarSpriteFrame(frameIdx) {
-      if (!spriteSheetReady || !spriteSheetImg || !avatarSpriteCtx || !avatarSpriteTex) return;
-      const total = spriteCols * spriteRows;
-      const safeIdx = ((frameIdx % total) + total) % total;
-      const col = safeIdx % spriteCols;
-      const row = Math.floor(safeIdx / spriteCols);
-
-      const cellW = spriteSheetImg.width / spriteCols;
-      const cellH = spriteSheetImg.height / spriteRows;
-      const sx = col * cellW;
-      const sy = row * cellH;
-
-      avatarSpriteCtx.clearRect(0, 0, avatarSpriteCanvas.width, avatarSpriteCanvas.height);
-      // Slight framing inset to avoid grid borders between tiles
-      const padX = cellW * 0.03;
-      const padY = cellH * 0.03;
-      avatarSpriteCtx.drawImage(
-        spriteSheetImg,
-        sx + padX,
-        sy + padY,
-        cellW - padX * 2,
-        cellH - padY * 2,
-        0,
-        0,
-        avatarSpriteCanvas.width,
-        avatarSpriteCanvas.height
-      );
-      avatarSpriteTex.needsUpdate = true;
-    }
-
-    function buildAvatar(goldMat, emeraldMat) {
-      avatarGroup = new THREE.Group();
-      avatarGroup.position.set(0, 0, -2.6);
-
-      const robeMat = new THREE.MeshStandardMaterial({ color: 0x1D4A38, roughness: 0.55 });
-      const hijabMat = new THREE.MeshStandardMaterial({ color: 0xFAF3E0, roughness: 0.6 });
-      const skinMat = new THREE.MeshStandardMaterial({ color: 0xE7C2A3, roughness: 0.5 });
-
-      const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.12, 0.22, 28), goldMat);
-      pedestal.position.y = 0.11;
-      pedestal.userData = { isFallbackAvatar: false };
-      avatarGroup.add(pedestal);
-
-      const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.68, 1.48, 24), robeMat);
-      robe.position.y = 0.94;
-      robe.userData = { action: "speak", isFallbackAvatar: true };
-      avatarGroup.add(robe);
-
-      const hijab = new THREE.Mesh(new THREE.SphereGeometry(0.41, 24, 24), hijabMat);
-      hijab.position.y = 1.94;
-      hijab.scale.set(0.95, 1.08, 0.92);
-      hijab.userData = { action: "speak", isFallbackAvatar: true };
-      avatarGroup.add(hijab);
-
-      avatarHead = new THREE.Group();
-      avatarHead.position.set(0, 1.96, 0.16);
-      avatarHead.userData = { isFallbackAvatar: true };
-
-      const face = new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 20), skinMat);
-      face.scale.set(0.92, 1.05, 0.78);
-      face.userData = { isFallbackAvatar: true };
-      avatarHead.add(face);
-
-      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x14382A });
-      avatarLeftEye = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.032, 0.02), eyeMat);
-      avatarLeftEye.position.set(-0.085, 0.04, 0.21);
-      avatarLeftEye.userData = { isFallbackAvatar: true };
-      avatarHead.add(avatarLeftEye);
-
-      avatarRightEye = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.032, 0.02), eyeMat);
-      avatarRightEye.position.set(0.085, 0.04, 0.21);
-      avatarRightEye.userData = { isFallbackAvatar: true };
-      avatarHead.add(avatarRightEye);
-
-      const mouthMat = new THREE.MeshBasicMaterial({ color: 0x8C3B4A });
-      avatarMouth = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.028, 0.02), mouthMat);
-      avatarMouth.position.set(0, -0.076, 0.21);
-      avatarMouth.userData = { isFallbackAvatar: true };
-      avatarHead.add(avatarMouth);
-
-      avatarGroup.add(avatarHead);
-
-      // Two-line clear label board above avatar
-      const signTex = createBannerTexture(
-        "المساعدة الافتراضية للبيع",
-        "في محلات الحوجري للبان الذكر"
-      );
-      const signMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(3.4, 0.85),
-        new THREE.MeshBasicMaterial({ map: signTex })
-      );
-      signMesh.position.set(0, 2.95, 0);
-      avatarGroup.add(signMesh);
-
-      const signFrame = new THREE.Mesh(new THREE.BoxGeometry(3.52, 0.96, 0.08), goldMat);
-      signFrame.position.set(0, 2.95, -0.05);
-      avatarGroup.add(signFrame);
-
-      // Category badge underneath label board
-      const badgeTex = createBannerTexture(
-        CATEGORY_THEMES.all.name,
-        "اضغط على عرض منتجات الفئة"
-      );
-      avatarBadgeMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.7, 0.56),
-        new THREE.MeshBasicMaterial({ map: badgeTex })
-      );
-      avatarBadgeMesh.position.set(0, 2.38, 0);
-      avatarGroup.add(avatarBadgeMesh);
-
-      // Live status indicator showing 3D symbolic avatar first, then 6-frame sheet
-      avatarStatusMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.4, 0.56),
-        new THREE.MeshBasicMaterial({ map: createAvatarStatusTexture("أفاتار رمزي 3D نشط", "جاري التهيئة...") })
-      );
-      avatarStatusMesh.position.set(0, 0.34, 0.45);
-      avatarGroup.add(avatarStatusMesh);
-
-      interactiveMeshes.push(robe, hijab);
-      scene.add(avatarGroup);
+    function retryAvatarSpriteSheet() {
+      spriteLoadAttempted = false;
+      spriteSheetReady = false;
+      spriteSheetFailed = false;
+      spriteFallbackImgEl = null;
       initAvatarSpriteSheet();
     }
 
@@ -1449,18 +1321,171 @@
       const lPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.19, 0.52, 14), emeraldMat);
       lPedestal.position.y = 0.26;
       leftSet.add(lPedestal);
-
-      const lBurner = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.07, 0.12, 14), goldMat);
-      lBurner.position.y = 0.63;
-      leftSet.add(lBurner);
       scene.add(leftSet);
     }
 
-    function rebuildCategoryPosters(goldMat) {
-      if (!posterGroup) {
-        posterGroup = new THREE.Group();
-        scene.add(posterGroup);
+    function setAvatar3DFallbackVisible(visible) {
+      if (!avatarGroup) return;
+      avatarGroup.children.forEach((child) => {
+        if (child.userData && child.userData.isFallbackAvatar) {
+          child.visible = visible;
+        }
+      });
+    }
+
+    function pickFrameForSpeech(elapsedSec, speaking) {
+      const total = spriteCols * spriteRows;
+      if (!speaking) {
+        // Calm idle/listening frames only (no arm-raising or speech loop when silent)
+        return Math.floor(elapsedSec * 0.45) % 2 === 0 ? 0 : 1;
       }
+      // Varied speech & gesture cycle while actively speaking
+      const seq = [2, 4, 3, 5, 2, 5, 4, 3];
+      const step = Math.floor(elapsedSec * 3.4) % seq.length;
+      return seq[step] % total;
+    }
+
+    function drawAvatarSpriteFrame(frameIdx) {
+      if (!avatarSpriteCtx || !avatarSpriteCanvas || !spriteSheetImg) return;
+      const total = spriteCols * spriteRows;
+      const idx = Math.max(0, Math.min(total - 1, frameIdx));
+      const col = idx % spriteCols;
+      const row = Math.floor(idx / spriteCols);
+
+      const cellW = spriteSheetImg.naturalWidth || spriteSheetImg.width;
+      const cellH = spriteSheetImg.naturalHeight || spriteSheetImg.height;
+      const sw = cellW / spriteCols;
+      const sh = cellH / spriteRows;
+
+      // Safe inner padding so neighboring frames or top/bottom borders never leak
+      const padX = sw * 0.08;
+      const padY = sh * 0.04;
+      const sx = col * sw + padX;
+      const sy = row * sh + padY;
+      const sWidth = Math.max(1, sw - padX * 2);
+      const sHeight = Math.max(1, sh - padY * 2);
+
+      avatarSpriteCtx.clearRect(0, 0, avatarSpriteCanvas.width, avatarSpriteCanvas.height);
+
+      // Fit full-body portrait cleanly inside the canvas without any white box background
+      const scale = Math.min(
+        (avatarSpriteCanvas.width - 12) / sWidth,
+        (avatarSpriteCanvas.height - 12) / sHeight
+      );
+      const dw = sWidth * scale;
+      const dh = sHeight * scale;
+      const dx = (avatarSpriteCanvas.width - dw) / 2;
+      const dy = (avatarSpriteCanvas.height - dh) / 2;
+
+      avatarSpriteCtx.save();
+      avatarSpriteCtx.beginPath();
+      if (typeof avatarSpriteCtx.roundRect === "function") {
+        avatarSpriteCtx.roundRect(dx, dy, dw, dh, 28);
+      } else {
+        avatarSpriteCtx.rect(dx, dy, dw, dh);
+      }
+      avatarSpriteCtx.clip();
+      avatarSpriteCtx.drawImage(spriteSheetImg, sx, sy, sWidth, sHeight, dx, dy, dw, dh);
+      avatarSpriteCtx.restore();
+
+      if (avatarSpriteTex) avatarSpriteTex.needsUpdate = true;
+    }
+
+    function buildAvatar(goldMat, emeraldMat) {
+      avatarGroup = new THREE.Group();
+      avatarGroup.position.set(0, 0, -2.55);
+      scene.add(avatarGroup);
+
+      // Pedestal (kept visible as anchor)
+      const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 0.34, 32), goldMat);
+      pedestal.position.y = 0.17;
+      avatarGroup.add(pedestal);
+
+      const pedestalTop = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.06, 32), emeraldMat);
+      pedestalTop.position.y = 0.35;
+      avatarGroup.add(pedestalTop);
+
+      // Compact symbolic 3D avatar (fallback & initial anchor)
+      const robeMat = new THREE.MeshStandardMaterial({ color: 0x1D4A38, roughness: 0.55 });
+      const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.42, 1.05, 20), robeMat);
+      robe.position.y = 0.9;
+      robe.scale.setScalar(0.78);
+      robe.userData = { isFallbackAvatar: true };
+      avatarGroup.add(robe);
+
+      const hijabMat = new THREE.MeshStandardMaterial({ color: 0xFAF3E0, roughness: 0.65 });
+      const hijab = new THREE.Mesh(new THREE.SphereGeometry(0.27, 20, 20), hijabMat);
+      hijab.position.y = 1.56;
+      hijab.scale.set(0.76, 0.84, 0.72);
+      hijab.userData = { isFallbackAvatar: true };
+      avatarGroup.add(hijab);
+
+      avatarHead = new THREE.Group();
+      avatarHead.position.set(0, 1.58, 0.08);
+      avatarHead.scale.setScalar(0.78);
+      avatarHead.userData = { isFallbackAvatar: true };
+      avatarGroup.add(avatarHead);
+
+      const faceMat = new THREE.MeshStandardMaterial({ color: 0xF1C9A8, roughness: 0.6 });
+      const face = new THREE.Mesh(new THREE.SphereGeometry(0.21, 18, 18), faceMat);
+      face.position.z = 0.08;
+      avatarHead.add(face);
+
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x14382A });
+      avatarLeftEye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 10), eyeMat);
+      avatarLeftEye.position.set(-0.065, 0.03, 0.26);
+      avatarHead.add(avatarLeftEye);
+
+      avatarRightEye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 10), eyeMat);
+      avatarRightEye.position.set(0.065, 0.03, 0.26);
+      avatarHead.add(avatarRightEye);
+
+      const mouthMat = new THREE.MeshBasicMaterial({ color: 0x9E4747 });
+      avatarMouth = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.022, 0.02), mouthMat);
+      avatarMouth.position.set(0, -0.076, 0.265);
+      avatarHead.add(avatarMouth);
+
+      // Two-line signage board in front of pedestal
+      const signBoard = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.35, 0.56),
+        new THREE.MeshBasicMaterial({
+          map: createBannerTexture("المساعدة الافتراضية للبيع", "في محلات الحوجري للبان الذكر")
+        })
+      );
+      signBoard.position.set(0, 0.66, 0.42);
+      signBoard.userData = { action: "speak" };
+      avatarGroup.add(signBoard);
+      interactiveMeshes.push(signBoard);
+
+      // Category badge above avatar
+      avatarBadgeMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.2, 0.46),
+        new THREE.MeshBasicMaterial({
+          map: createBannerTexture("الصالة الرئيسية", "5 منتجات مميزة")
+        })
+      );
+      avatarBadgeMesh.position.set(0, 2.86, 0.15);
+      avatarGroup.add(avatarBadgeMesh);
+
+      // Status badge (clickable to retry sprite sheet)
+      avatarStatusMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.0, 0.46),
+        new THREE.MeshBasicMaterial({ map: createAvatarStatusTexture("أفاتار رمزي 3D نشط", "جاري التهيئة...") })
+      );
+      avatarStatusMesh.position.set(0, 0.24, 0.62);
+      avatarStatusMesh.userData = { action: "retryAvatar" };
+      avatarGroup.add(avatarStatusMesh);
+      interactiveMeshes.push(avatarStatusMesh);
+
+      posterGroup = new THREE.Group();
+      scene.add(posterGroup);
+      rebuildCategoryPosters(goldMat);
+
+      initAvatarSpriteSheet();
+    }
+
+    function rebuildCategoryPosters(goldMat) {
+      if (!posterGroup) return;
       while (posterGroup.children.length) {
         const child = posterGroup.children[0];
         if (child.material && child.material.map) {
@@ -1816,6 +1841,9 @@
         openProductModal(data.product);
       } else if (data.action === "room" && data.portal) {
         enterCategoryRoom(data.portal.catKey, { speakGreeting: true, openModal: true, portalData: data.portal });
+      } else if (data.action === "retryAvatar") {
+        retryAvatarSpriteSheet();
+        showToast("جاري إعادة تحميل صورة الأفاتار...");
       } else if (data.action === "speak") {
         triggerVoiceWelcome();
       }
@@ -1838,8 +1866,10 @@
 
     function triggerVoiceWelcome(customText) {
       const text = customText || (CATEGORY_THEMES[activeCategory] || CATEGORY_THEMES.all).greeting;
+      const estimatedSec = Math.max(2.2, Math.min(9.0, text.length * 0.065));
       isSpeaking = true;
-      speechTimer = 5.5;
+      speechTimer = estimatedSec;
+      frameTimer = 0.5;
       showToast("🔊 " + text.slice(0, 62) + (text.length > 62 ? "..." : ""));
       try {
         if ("speechSynthesis" in window) {
@@ -1847,7 +1877,18 @@
           const utter = new SpeechSynthesisUtterance(text);
           utter.lang = "ar-SA";
           utter.rate = 0.98;
-          utter.onend = () => { isSpeaking = false; };
+          utter.onend = () => {
+            isSpeaking = false;
+            speechTimer = 0;
+            currentFrameIndex = 0;
+            if (spriteSheetReady && !spriteFallbackImgEl) {
+              drawAvatarSpriteFrame(0);
+            }
+          };
+          utter.onerror = () => {
+            isSpeaking = false;
+            speechTimer = 0;
+          };
           window.speechSynthesis.speak(utter);
         }
       } catch (e) {}
@@ -1919,13 +1960,28 @@
       if (spriteSheetReady && avatarSpriteMesh) {
         avatarSpriteMesh.visible = true;
         avatarSpriteMesh.lookAt(camera.position.x, avatarSpriteMesh.position.y, camera.position.z);
-        const nextFrame = pickFrameForSpeech(t, isSpeaking);
+
+        // Sync speech state with Web Speech API if available
+        let activeSpeech = isSpeaking;
+        if ("speechSynthesis" in window) {
+          if (window.speechSynthesis.speaking) {
+            activeSpeech = true;
+            isSpeaking = true;
+          } else if (speechTimer <= 0) {
+            activeSpeech = false;
+            isSpeaking = false;
+          }
+        }
+
+        const nextFrame = pickFrameForSpeech(t, activeSpeech);
         frameTimer += dt;
-        const minInterval = isSpeaking ? 0.16 : 0.45;
+        const minInterval = activeSpeech ? 0.34 : 0.9;
         if (nextFrame !== currentFrameIndex && frameTimer >= minInterval) {
           currentFrameIndex = nextFrame;
           frameTimer = 0;
-          drawAvatarSpriteFrame(currentFrameIndex);
+          if (!spriteFallbackImgEl) {
+            drawAvatarSpriteFrame(currentFrameIndex);
+          }
         }
       } else if (avatarHead) {
         setAvatar3DFallbackVisible(true);
@@ -1953,7 +2009,14 @@
         }
       } else if (isSpeaking) {
         speechTimer -= dt;
-        if (speechTimer <= 0) isSpeaking = false;
+        if (speechTimer <= 0) {
+          speechTimer = 0;
+          isSpeaking = false;
+          currentFrameIndex = 0;
+          if (spriteSheetReady && !spriteFallbackImgEl) {
+            drawAvatarSpriteFrame(0);
+          }
+        }
       }
 
       renderer.render(scene, camera);
@@ -2071,16 +2134,22 @@
     function renderAdminStats() {
       document.getElementById("stat-retail-count").textContent = String(stats.retailCount);
       document.getElementById("stat-wholesale-count").textContent = String(stats.wholesaleCount);
-      document.getElementById("stat-total-sales").textContent = "$" + stats.totalSalesUsd.toFixed(0);
-      document.getElementById("stat-commission").textContent = "$" + stats.commissionUsd.toFixed(1);
-      syncSellerModeUI();
+      document.getElementById("stat-total-sales").textContent = "$" + Math.round(stats.totalSalesUsd);
+      document.getElementById("stat-commission").textContent = "$" + Math.round(stats.commissionUsd);
     }
 
     function bindMovementHold(btnId, key) {
       const btn = document.getElementById(btnId);
       if (!btn) return;
-      const start = (e) => { e.preventDefault(); moveState[key] = true; btn.classList.add("active"); };
-      const stop = () => { moveState[key] = false; btn.classList.remove("active"); };
+      const start = (e) => {
+        e.preventDefault();
+        moveState[key] = true;
+        btn.classList.add("active");
+      };
+      const stop = () => {
+        moveState[key] = false;
+        btn.classList.remove("active");
+      };
       btn.addEventListener("pointerdown", start);
       window.addEventListener("pointerup", stop);
       window.addEventListener("pointercancel", stop);
@@ -2097,7 +2166,10 @@
         lookState[key] = true;
         btn.classList.add("active");
       };
-      const stop = () => { lookState[key] = false; btn.classList.remove("active"); };
+      const stop = () => {
+        lookState[key] = false;
+        btn.classList.remove("active");
+      };
       btn.addEventListener("pointerdown", start);
       window.addEventListener("pointerup", stop);
       window.addEventListener("pointercancel", stop);
@@ -2383,48 +2455,62 @@
           desc,
           retailUsd: retail,
           wholesaleBoxUsd: wholesale,
-          accent: "#D4AF62",
+          accent: grads[catKey] ? grads[catKey][1] : "#D4AF62",
           bgGrad: grads[catKey] || ["#14382A", "#C8A45D"]
         };
-        const customList = loadCustomProducts();
-        customList.push(newProd);
-        saveCustomProducts(customList);
+        const currentCustom = loadCustomProducts();
+        currentCustom.push(newProd);
+        saveCustomProducts(currentCustom);
+        rebuildCategoryPosters(sceneGoldMatRef);
+        document.getElementById("cat-showcase-label").textContent = "عرض منتجات الفئة (" + getProductsForCategory(activeCategory).length + ")";
         document.getElementById("ap-name").value = "";
         document.getElementById("ap-desc").value = "";
         document.getElementById("add-product-modal").classList.add("hidden");
         document.getElementById("add-product-modal").classList.remove("flex");
-        enterCategoryRoom(catKey, { speakGreeting: false, openModal: false });
-        showToast("تمت إضافة المنتج وحفظه في المعرض");
+        showToast("تمت إضافة المنتج الجديد إلى المعرض");
       });
 
-      const lockSeller = () => {
+      document.getElementById("btn-return-buyer").addEventListener("click", () => {
         sellerModeActive = false;
-        adminUnlocked = false;
-        document.getElementById("admin-pin-input").value = "";
-        document.getElementById("admin-stats").classList.add("hidden");
-        document.getElementById("admin-lock").classList.remove("hidden");
         syncSellerModeUI();
-        showToast("تمت العودة لوضع الزبون وقفل اللوحة");
-      };
-      document.getElementById("btn-return-buyer").addEventListener("click", lockSeller);
-      document.getElementById("admin-lock-btn").addEventListener("click", lockSeller);
+        showToast("تمت العودة إلى وضع الزبون");
+      });
+
       document.getElementById("admin-demo-add").addEventListener("click", () => {
         recordOrder("retail", 18, 1);
         showToast("تم تسجيل طلب تجريبي");
       });
+
+      document.getElementById("admin-lock-btn").addEventListener("click", () => {
+        adminUnlocked = false;
+        sellerModeActive = false;
+        syncSellerModeUI();
+        document.getElementById("admin-pin-input").value = "";
+        document.getElementById("admin-stats").classList.add("hidden");
+        document.getElementById("admin-lock").classList.remove("hidden");
+        showToast("تم قفل لوحة المسوق");
+      });
+
+      syncSellerModeUI();
     }
 
-    window.addEventListener("load", () => {
+    window.addEventListener("DOMContentLoaded", () => {
       init3D();
-      bindUI();
+      buildAvatar(
+        new THREE.MeshStandardMaterial({ color: 0xD4AF62, roughness: 0.25, metalness: 0.62 }),
+        new THREE.MeshStandardMaterial({ color: 0x1D4A38, roughness: 0.45, metalness: 0.2 })
+      );
+      buildWaitingSets(
+        new THREE.MeshStandardMaterial({ color: 0xD4AF62, roughness: 0.25, metalness: 0.62 }),
+        new THREE.MeshStandardMaterial({ color: 0x1D4A38, roughness: 0.45, metalness: 0.2 })
+      );
       enterCategoryRoom("all", { speakGreeting: false, openModal: false, repositionCamera: true });
-      renderAdminStats();
+      bindUI();
       requestAnimationFrame(animate);
-      // Trigger polite initial greeting & eye/mouth animation shortly after load
       setTimeout(() => {
         if (!hasWelcomedOnLoad) {
           hasWelcomedOnLoad = true;
-          triggerVoiceWelcome(CATEGORY_THEMES.all.greeting);
+          triggerVoiceWelcome();
         }
       }, 650);
     });
